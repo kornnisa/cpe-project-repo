@@ -1,0 +1,303 @@
+// ==============================================================================
+// Prisma Schema — เว็บแอปพลิเคชันคลังข้อมูลโครงงานวิศวกรรมคอมพิวเตอร์
+// โครงสร้าง: 12 ตาราง (9 Regular, 2 Composite, 1 Weak Entity) / 78 แอททริบิวต์
+// มาตรฐาน: อ้างอิง ER-TABLE_2.docx, Data-Dictionary.docx และ Final Tech Stack v2.0
+// ==============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==============================================================================
+// ENUMS (ชุดค่าคงที่มาตรฐานตาม Flow of Events และ Data Dictionary)
+// ==============================================================================
+
+enum UserRole {
+  STUDENT
+  ADVISOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProjectStatus {
+  DRAFT
+  PENDING
+  REVISION_REQUIRED
+  PUBLISHED
+}
+
+enum ProjectFileType {
+  REPORT
+  POSTER
+  PRESENTATION
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REVISION_REQUIRED
+}
+
+enum SubmissionStatus {
+  PENDING
+  REVISION_REQUIRED
+  APPROVED
+}
+
+enum NotificationType {
+  CHAPTER_SUBMITTED
+  CHAPTER_REVIEWED
+  PROJECT_SUBMITTED
+  PROJECT_APPROVED
+  REVISION_REQUIRED
+}
+
+// ==============================================================================
+// 1. USER — บัญชีผู้ใช้งานทั้ง 3 บทบาท (8 แอททริบิวต์)
+// ==============================================================================
+model User {
+  user_id       String     @id @default(cuid()) @db.VarChar(36)
+  email         String     @unique @db.VarChar(100)
+  password_hash String     @db.VarChar(255)
+  full_name     String     @db.VarChar(100)
+  student_code  String?    @unique @db.VarChar(20)
+  role          UserRole
+  status        UserStatus @default(ACTIVE)
+  created_at    DateTime   @default(now())
+
+  // Relations (แยกชื่อบทบาทชัดเจนทุกความสัมพันธ์)
+  advisedProjects    Project[]           @relation("ProjectAdvisor")
+  createdProjects    Project[]           @relation("ProjectCreator")
+  memberships        ProjectMember[]     @relation("MemberUser")
+  uploadedFiles      ProjectFile[]       @relation("FileUploader")
+  approvedFiles      ProjectFile[]       @relation("FileApprover")
+  submittedChapters  ChapterSubmission[] @relation("ChapterSubmitter")
+  reviewedChapters   ChapterSubmission[] @relation("ChapterReviewer")
+  updatedAnnotations PdfAnnotation[]     @relation("AnnotationUpdater")
+  notifications      Notification[]      @relation("NotificationUser")
+
+  @@map("users")
+}
+
+// ==============================================================================
+// 2. CATEGORY — หมวดหมู่โครงงาน (3 แอททริบิวต์)
+// ==============================================================================
+model Category {
+  category_id   String    @id @default(cuid()) @db.VarChar(36)
+  category_name String    @unique @db.VarChar(100)
+  is_active     Boolean   @default(true)
+
+  projects      Project[]
+
+  @@map("categories")
+}
+
+// ==============================================================================
+// 3. ACADEMIC_YEAR — ปีการศึกษา พ.ศ. 4 หลัก (2 แอททริบิวต์)
+// ==============================================================================
+model AcademicYear {
+  year_id    String    @id @default(cuid()) @db.VarChar(36)
+  year_label String    @unique @db.Char(4)
+
+  projects   Project[]
+
+  @@map("academic_years")
+}
+
+// ==============================================================================
+// 4. PROGRAM — หลักสูตรและภาคเรียนของภาควิชา 3 แบบ (3 แอททริบิวต์)
+// ==============================================================================
+model Program {
+  program_id   String    @id @default(cuid()) @db.VarChar(36)
+  program_name String    @unique @db.VarChar(100)
+  is_active    Boolean   @default(true)
+
+  projects     Project[]
+
+  @@map("programs")
+}
+
+// ==============================================================================
+// 5. KEYWORD — คลังคำสำคัญไม่ซ้ำซ้อน (2 แอททริบิวต์)
+// ==============================================================================
+model Keyword {
+  keyword_id   String           @id @default(cuid()) @db.VarChar(36)
+  keyword_name String           @unique @db.VarChar(60)
+
+  projects     ProjectKeyword[]
+
+  @@map("keywords")
+}
+
+// ==============================================================================
+// 6. PROJECT — ข้อมูลหลักของโครงงาน ศูนย์กลางเชื่อมส่วนที่ 1 และ 2 (12 แอททริบิวต์)
+// ==============================================================================
+model Project {
+  project_id    String        @id @default(cuid()) @db.VarChar(36)
+  title_th      String        @db.VarChar(255)
+  title_en      String        @db.VarChar(255)
+  abstract      String        @db.Text
+  status        ProjectStatus @default(DRAFT)
+  reject_reason String?       @db.VarChar(500)
+  advisor_id    String        @db.VarChar(36)
+  category_id   String        @db.VarChar(36)
+  year_id       String        @db.VarChar(36)
+  program_id    String        @db.VarChar(36)
+  created_by    String        @db.VarChar(36)
+  approved_at   DateTime?
+
+  // Foreign Key Relations
+  advisor       User         @relation("ProjectAdvisor", fields: [advisor_id], references: [user_id], onDelete: Restrict, onUpdate: Cascade)
+  category      Category     @relation(fields: [category_id], references: [category_id], onDelete: Restrict, onUpdate: Cascade)
+  academicYear  AcademicYear @relation(fields: [year_id], references: [year_id], onDelete: Restrict, onUpdate: Cascade)
+  program       Program      @relation(fields: [program_id], references: [program_id], onDelete: Restrict, onUpdate: Cascade)
+  creator       User         @relation("ProjectCreator", fields: [created_by], references: [user_id], onDelete: Restrict, onUpdate: Cascade)
+
+  // Child Collections
+  keywords           ProjectKeyword[]
+  members            ProjectMember[]
+  files              ProjectFile[]
+  chapterSubmissions ChapterSubmission[]
+  notifications      Notification[]
+
+  @@index([status])
+  @@index([year_id, category_id, program_id])
+  @@map("projects")
+}
+
+// ==============================================================================
+// 7. PROJECT_FILE — ไฟล์ 3 ประเภทในคลัง + ประวัติเวอร์ชัน (15 แอททริบิวต์)
+// ==============================================================================
+model ProjectFile {
+  file_id         String          @id @default(cuid()) @db.VarChar(36)
+  project_id      String          @db.VarChar(36)
+  file_type       ProjectFileType
+  file_name       String          @db.VarChar(255)
+  file_path       String          @db.VarChar(500)
+  file_size       Int             @db.UnsignedInt
+  version_number  Int             @default(1) @db.UnsignedSmallInt
+  change_note     String?         @db.VarChar(500)
+  approval_status ApprovalStatus  @default(PENDING)
+  reject_reason   String?         @db.VarChar(500)
+  is_latest       Boolean         @default(false)
+  uploaded_by     String          @db.VarChar(36)
+  approved_by     String?         @db.VarChar(36)
+  uploaded_at     DateTime        @default(now())
+  approved_at     DateTime?
+
+  // Foreign Key Relations
+  project  Project @relation(fields: [project_id], references: [project_id], onDelete: Cascade, onUpdate: Cascade)
+  uploader User    @relation("FileUploader", fields: [uploaded_by], references: [user_id], onDelete: Restrict, onUpdate: Cascade)
+  approver User?   @relation("FileApprover", fields: [approved_by], references: [user_id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([project_id, file_type, is_latest])
+  @@map("project_files")
+}
+
+// ==============================================================================
+// 8. CHAPTER_SUBMISSION — ประวัติส่งตรวจเอกสารรายบท ส่วนที่ 2 (14 แอททริบิวต์)
+// ==============================================================================
+model ChapterSubmission {
+  submission_id   String           @id @default(cuid()) @db.VarChar(36)
+  project_id      String           @db.VarChar(36)
+  chapter_title   String           @db.VarChar(150)
+  version_number  Int              @default(1) @db.UnsignedSmallInt
+  file_name       String           @db.VarChar(255)
+  file_path       String           @db.VarChar(500)
+  file_size       Int              @db.UnsignedInt
+  student_note    String?          @db.VarChar(500)
+  status          SubmissionStatus @default(PENDING)
+  advisor_comment String?          @db.Text
+  submitted_by    String           @db.VarChar(36)
+  reviewed_by     String?          @db.VarChar(36)
+  submitted_at    DateTime         @default(now())
+  reviewed_at     DateTime?
+
+  // Foreign Key Relations
+  project     Project         @relation(fields: [project_id], references: [project_id], onDelete: Cascade, onUpdate: Cascade)
+  submitter   User            @relation("ChapterSubmitter", fields: [submitted_by], references: [user_id], onDelete: Restrict, onUpdate: Cascade)
+  reviewer    User?           @relation("ChapterReviewer", fields: [reviewed_by], references: [user_id], onDelete: SetNull, onUpdate: Cascade)
+  annotations PdfAnnotation[]
+
+  @@index([project_id, chapter_title, version_number])
+  @@map("chapter_submissions")
+}
+
+// ==============================================================================
+// 9. NOTIFICATION — การแจ้งเตือนในระบบ (7 แอททริบิวต์ — PK: notification_id)
+// ==============================================================================
+model Notification {
+  notification_id String           @id @default(cuid()) @db.VarChar(36)
+  user_id         String           @db.VarChar(36)
+  project_id      String?          @db.VarChar(36)
+  title           String           @db.VarChar(150)
+  message         String           @db.VarChar(500)
+  noti_type       NotificationType
+  created_at      DateTime         @default(now())
+
+  // Foreign Key Relations
+  user    User     @relation("NotificationUser", fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: Cascade)
+  project Project? @relation(fields: [project_id], references: [project_id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([user_id, created_at])
+  @@map("notifications")
+}
+
+// ==============================================================================
+// 10. PROJECT_KEYWORD — Composite Entity แปลง M:N โครงงาน-คำสำคัญ (2 แอททริบิวต์)
+// ==============================================================================
+model ProjectKeyword {
+  project_id String @db.VarChar(36)
+  keyword_id String @db.VarChar(36)
+
+  project Project @relation(fields: [project_id], references: [project_id], onDelete: Cascade, onUpdate: Cascade)
+  keyword Keyword @relation(fields: [keyword_id], references: [keyword_id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([project_id, keyword_id])
+  @@map("project_keywords")
+}
+
+// ==============================================================================
+// 11. PROJECT_MEMBER — สมาชิกผู้จัดทำ 1–5 คน รองรับรุ่นพี่ NULL (5 แอททริบิวต์)
+// ==============================================================================
+model ProjectMember {
+  member_id    String  @id @default(cuid()) @db.VarChar(36)
+  project_id   String  @db.VarChar(36)
+  user_id      String? @db.VarChar(36)
+  member_name  String  @db.VarChar(100)
+  student_code String? @db.VarChar(20)
+
+  project Project @relation(fields: [project_id], references: [project_id], onDelete: Cascade, onUpdate: Cascade)
+  user    User?   @relation("MemberUser", fields: [user_id], references: [user_id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([project_id])
+  @@map("project_members")
+}
+
+// ==============================================================================
+// 12. PDF_ANNOTATION — Weak Entity เก็บรอยขีดเขียน JSON พิกัด 0.0-1.0 (5 แอททริบิวต์)
+// ==============================================================================
+model PdfAnnotation {
+  submission_id   String   @db.VarChar(36)
+  page_number     Int      @db.UnsignedSmallInt
+  annotation_data Json
+  updated_by      String   @db.VarChar(36)
+  updated_at      DateTime @updatedAt
+
+  // Identifying Relationship (ON DELETE CASCADE เมื่อลบ submission)
+  submission ChapterSubmission @relation(fields: [submission_id], references: [submission_id], onDelete: Cascade, onUpdate: Cascade)
+  updater    User              @relation("AnnotationUpdater", fields: [updated_by], references: [user_id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([submission_id, page_number])
+  @@map("pdf_annotations")
+}
+
