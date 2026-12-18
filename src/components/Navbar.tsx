@@ -14,6 +14,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
+import NotificationBell from '@/components/NotificationBell';
 
 interface NavbarProps {
   user: SessionUser | null;
@@ -98,14 +99,14 @@ export default function Navbar({ user }: NavbarProps) {
             )}
 
             {(user?.role === 'ADVISOR' || user?.role === 'STUDENT') && (
-              <Link href="/poc/pdf-review" className={navLinkClass('/poc/pdf-review')}>
+              <Link href="/reviews" className={navLinkClass('/reviews')}>
                 <FilePenLine className="h-4 w-4" />
-                <span>ตรวจ PDF</span>
+                <span>ตรวจเอกสารรายบท</span>
               </Link>
             )}
 
             {user?.role === 'ADMIN' && (
-              <Link href="/admin/users" className={navLinkClass('/admin')}>
+              <Link href="/admin/approvals" className={navLinkClass('/admin')}>
                 <ShieldCheck className="h-4 w-4" />
                 <span>จัดการระบบ</span>
               </Link>
@@ -113,7 +114,7 @@ export default function Navbar({ user }: NavbarProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {!user ? (
             <Link
               href="/login"
@@ -124,13 +125,15 @@ export default function Navbar({ user }: NavbarProps) {
             </Link>
           ) : (
             <>
+              <NotificationBell userId={user.user_id} role={user.role} />
+
               <Link
                 href="/account"
                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 transition-colors hover:bg-slate-100"
               >
                 <UserCircle2 className="h-5 w-5 text-slate-500" />
                 <div className="hidden text-left leading-tight sm:block">
-                  <p className="max-w-[150px] truncate text-xs font-semibold text-slate-900">
+                  <p className="max-w-[140px] truncate text-xs font-semibold text-slate-900">
                     {user.full_name}
                   </p>
                   <p className="text-[10px] text-slate-500">{user.email}</p>
