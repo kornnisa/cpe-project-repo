@@ -129,3 +129,15 @@ export async function readPrivateFile(relativePath: string): Promise<Buffer> {
     throw new Error('ไม่พบไฟล์เอกสารในระบบ Private Storage');
   }
 }
+
+/**
+ * ลบไฟล์ออกจาก Private Local Directory (ใช้สำหรับ Rollback กรณีอัปโหลดหรือบันทึก DB ล้มเหลว)
+ */
+export async function deletePrivateFile(relativePath: string): Promise<void> {
+  try {
+    const fullPath = resolveSafeStoragePath(relativePath);
+    await fs.unlink(fullPath);
+  } catch {
+    // ข้ามหากไฟล์ถูกลบไปแล้วหรือไม่มีอยู่จริง
+  }
+}

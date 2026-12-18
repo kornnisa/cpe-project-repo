@@ -6,9 +6,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   FilePenLine,
+  FolderOpen,
   LogIn,
   LogOut,
   ShieldCheck,
+  UploadCloud,
   UserCircle2,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
@@ -48,8 +50,10 @@ export default function Navbar({ user }: NavbarProps) {
     }
   };
 
-  const navLinkClass = (href: string) => {
-    const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+  const navLinkClass = (href: string, exact = false) => {
+    const active = exact
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
     return `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
       active
         ? 'bg-slate-900 text-white'
@@ -60,8 +64,7 @@ export default function Navbar({ user }: NavbarProps) {
   return (
     <nav className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* โลโก้และชื่อระบบ */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-5">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
               <BookOpen className="h-5 w-5" />
@@ -74,30 +77,42 @@ export default function Navbar({ user }: NavbarProps) {
             </div>
           </Link>
 
-          {/* เมนูหลักแยกตามสิทธิ์ (RBAC) */}
-          <div className="hidden items-center gap-1 md:flex">
-            <Link href="/" className={navLinkClass('/')}>
+          <div className="hidden items-center gap-1 lg:flex">
+            <Link href="/projects" className={navLinkClass('/projects', true)}>
               <BookOpen className="h-4 w-4" />
-              <span>หน้าหลักคลังโครงงาน</span>
+              <span>คลังโครงงาน</span>
             </Link>
+
+            {(user?.role === 'STUDENT' || user?.role === 'ADMIN') && (
+              <Link href="/projects/submit" className={navLinkClass('/projects/submit')}>
+                <UploadCloud className="h-4 w-4" />
+                <span>{user.role === 'ADMIN' ? 'นำเข้าโครงงาน' : 'ส่งโครงงานขึ้นคลัง'}</span>
+              </Link>
+            )}
+
+            {user?.role === 'STUDENT' && (
+              <Link href="/my-projects" className={navLinkClass('/my-projects')}>
+                <FolderOpen className="h-4 w-4" />
+                <span>โครงงานของฉัน</span>
+              </Link>
+            )}
 
             {(user?.role === 'ADVISOR' || user?.role === 'STUDENT') && (
               <Link href="/poc/pdf-review" className={navLinkClass('/poc/pdf-review')}>
                 <FilePenLine className="h-4 w-4" />
-                <span>ตรวจเอกสาร PDF</span>
+                <span>ตรวจ PDF</span>
               </Link>
             )}
 
             {user?.role === 'ADMIN' && (
               <Link href="/admin/users" className={navLinkClass('/admin')}>
                 <ShieldCheck className="h-4 w-4" />
-                <span>จัดการระบบ (Admin)</span>
+                <span>จัดการระบบ</span>
               </Link>
             )}
           </div>
         </div>
 
-        {/* ส่วนขวา: สถานะบัญชีผู้ใช้ / ปุ่มเข้าสู่ระบบ-ออกจากระบบ */}
         <div className="flex items-center gap-2.5">
           {!user ? (
             <Link
@@ -115,7 +130,7 @@ export default function Navbar({ user }: NavbarProps) {
               >
                 <UserCircle2 className="h-5 w-5 text-slate-500" />
                 <div className="hidden text-left leading-tight sm:block">
-                  <p className="max-w-[160px] truncate text-xs font-semibold text-slate-900">
+                  <p className="max-w-[150px] truncate text-xs font-semibold text-slate-900">
                     {user.full_name}
                   </p>
                   <p className="text-[10px] text-slate-500">{user.email}</p>
