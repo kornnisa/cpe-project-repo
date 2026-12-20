@@ -16,6 +16,7 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
+import { formatCpeProjectCode } from '@/lib/project-code';
 import SimplePdfPreview from '@/components/projects/SimplePdfPreview';
 
 export interface MyProjectFileItem {
@@ -54,9 +55,9 @@ const PROJECT_STATUS_BADGE: Record<
   { label: string; className: string }
 > = {
   DRAFT: { label: 'ร่าง (ระบบตรวจรายบท)', className: 'bg-slate-100 text-slate-700' },
-  PENDING: { label: 'รอผู้ดูแลระบบตรวจสอบ', className: 'bg-amber-100 text-amber-800' },
-  REVISION_REQUIRED: { label: 'ส่งกลับให้แก้ไข', className: 'bg-rose-100 text-rose-700' },
-  PUBLISHED: { label: 'เผยแพร่ขึ้นคลังแล้ว', className: 'bg-emerald-100 text-emerald-700' },
+  PENDING: { label: 'รออนุมัติขึ้นคลัง', className: 'bg-amber-50 text-amber-700' },
+  REVISION_REQUIRED: { label: 'ส่งกลับแก้ไข', className: 'bg-rose-50 text-rose-700' },
+  PUBLISHED: { label: 'เผยแพร่แล้ว', className: 'bg-emerald-50 text-emerald-700' },
 };
 
 const FILE_STATUS_BADGE: Record<
@@ -71,14 +72,12 @@ const FILE_STATUS_BADGE: Record<
 export default function MyProjectsClient({ initialProjects }: MyProjectsClientProps) {
   const router = useRouter();
 
-  // โมดอลอัปเดตเล่มรายงานฉบับแก้ไข (UC-07)
   const [revTarget, setRevTarget] = useState<MyProjectItem | null>(null);
   const [revFile, setRevFile] = useState<File | null>(null);
   const [changeNote, setChangeNote] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
 
-  // โมดอลแก้ไขและส่งโครงงานที่ถูกตีกลับเข้าตรวจใหม่ (AD-02 Return Loop)
   const [resubmitTarget, setResubmitTarget] = useState<MyProjectItem | null>(null);
   const [editTitleTh, setEditTitleTh] = useState('');
   const [editTitleEn, setEditTitleEn] = useState('');
@@ -87,7 +86,6 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
   const [replacePoster, setReplacePoster] = useState<File | null>(null);
   const [replaceSlides, setReplaceSlides] = useState<File | null>(null);
 
-  // Preview ไฟล์
   const [previewFile, setPreviewFile] = useState<MyProjectFileItem | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
@@ -105,7 +103,6 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
     setFeedback(null);
   };
 
-  // ส่งเล่มรายงานฉบับแก้ไข (UC-07) พร้อม Progress Bar
   const handleSubmitRevision = (e: React.FormEvent) => {
     e.preventDefault();
     if (!revTarget || !revFile) return;
@@ -120,13 +117,11 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/projects/${revTarget.project_id}/revisions`);
-
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable) {
         setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
       }
     };
-
     xhr.onload = () => {
       setIsUploading(false);
       try {
@@ -141,19 +136,16 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
           setFeedback({ type: 'error', text: res.error || 'อัปโหลดไม่สำเร็จ' });
         }
       } catch {
-        setFeedback({ type: 'error', text: 'เกิดข้อผิดพลาดในการอ่านผลตอบกลับ' });
+        setFeedback({ type: 'error', text: 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์' });
       }
     };
-
     xhr.onerror = () => {
       setIsUploading(false);
-      setFeedback({ type: 'error', text: 'การเชื่อมต่อขัดข้องระหว่างอัปโหลดไฟล์' });
+      setFeedback({ type: 'error', text: 'การเชื่อมต่อขัดข้องระหว่างอัปโหลด' });
     };
-
     xhr.send(formData);
   };
 
-  // ส่งโครงงานที่ถูกตีกลับเข้าตรวจใหม่ (AD-02)
   const handleResubmitProject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!resubmitTarget) return;
@@ -177,13 +169,11 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/projects/${resubmitTarget.project_id}/resubmit`);
-
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable) {
         setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
       }
     };
-
     xhr.onload = () => {
       setIsUploading(false);
       try {
@@ -199,30 +189,23 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
         setFeedback({ type: 'error', text: 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์' });
       }
     };
-
     xhr.onerror = () => {
       setIsUploading(false);
       setFeedback({ type: 'error', text: 'การเชื่อมต่อขัดข้องระหว่างส่งข้อมูล' });
     };
-
     xhr.send(formData);
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            โครงงานของฉันและการอัปเดตแก้ไขเล่มรายงาน (UC-07)
-          </h1>
-          <p className="text-xs text-slate-500">
-            ติดตามสถานะการอนุมัติโครงงาน ส่งแก้ไขงานที่ถูกตีกลับ และอัปโหลดเล่มรายงานเวอร์ชันใหม่
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-5">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold text-slate-900">โครงงานของฉัน</h1>
+          <p className="text-sm text-slate-500">
+            ติดตามสถานะอนุมัติ ส่งแก้ไขงานที่ถูกตีกลับ และอัปเดตเล่มรายงานเวอร์ชันใหม่
           </p>
         </div>
-        <Link
-          href="/projects/submit"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-        >
+        <Link href="/projects/submit" className="ui-btn-primary">
           <UploadCloud className="h-4 w-4" />
           <span>ส่งโครงงานขึ้นคลัง</span>
         </Link>
@@ -230,7 +213,7 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
 
       {feedback && (
         <div
-          className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${
             feedback.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-rose-200 bg-rose-50 text-rose-800'
@@ -246,20 +229,19 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
       )}
 
       {initialProjects.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-sm font-semibold text-slate-700">
-            คุณยังไม่มีโครงงานในระบบ
-          </p>
-          <Link
-            href="/projects/submit"
-            className="mt-3 inline-block rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-          >
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center space-y-3">
+          <p className="text-sm font-semibold text-slate-700">ยังไม่มีโครงงานในระบบ</p>
+          <Link href="/projects/submit" className="ui-btn-primary">
             ส่งโครงงานฉบับสมบูรณ์ขึ้นคลัง
           </Link>
         </div>
       ) : (
         <div className="space-y-5">
           {initialProjects.map((p) => {
+            const cpeCode = formatCpeProjectCode({
+              yearLabel: p.year_label,
+              programName: p.program_name,
+            });
             const reportFiles = p.files
               .filter((f) => f.file_type === 'REPORT')
               .sort((a, b) => b.version_number - a.version_number);
@@ -268,14 +250,11 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
             );
 
             return (
-              <article
-                key={p.project_id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div className="space-y-1">
+              <article key={p.project_id} className="ui-card p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      <span className="font-mono text-slate-500">{p.project_id}</span>
+                      <span className="font-mono text-blue-600">{cpeCode}</span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 ${
                           PROJECT_STATUS_BADGE[p.status].className
@@ -283,23 +262,20 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                       >
                         {PROJECT_STATUS_BADGE[p.status].label}
                       </span>
-                      <span className="text-slate-500">
-                        ปี {p.year_label} • {p.category_name} • {p.program_name}
+                      <span className="text-slate-400">
+                        {p.category_name} • ที่ปรึกษา {p.advisor_name}
                       </span>
                     </div>
                     <h2 className="text-base font-bold text-slate-900">{p.title_th}</h2>
-                    <p className="text-xs text-slate-500">
-                      อาจารย์ที่ปรึกษา: {p.advisor_name}
-                    </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/projects/${p.project_id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="ui-btn-secondary h-9 px-3.5 text-xs"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      <span>ดูหน้าโครงงาน</span>
+                      <span>เปิดดูหน้าโครงงาน</span>
                     </Link>
 
                     {p.status === 'PUBLISHED' && (
@@ -312,13 +288,11 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                           setChangeNote('');
                           setFeedback(null);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
+                        className="ui-btn-primary h-9 px-3.5 text-xs"
                       >
                         <FileUp className="h-3.5 w-3.5" />
                         <span>
-                          {hasPendingRev
-                            ? 'มีฉบับแก้ไขรออนุมัติอยู่'
-                            : 'อัปโหลดเล่มรายงานฉบับแก้ไข (UC-07)'}
+                          {hasPendingRev ? 'ฉบับแก้ไขรออนุมัติ' : 'อัปเดตเล่มรายงาน'}
                         </span>
                       </button>
                     )}
@@ -327,78 +301,78 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                       <button
                         type="button"
                         onClick={() => openResubmitModal(p)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                        className="ui-btn-danger h-9 px-3.5 text-xs"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
-                        <span>แก้ไขและส่งตรวจสอบใหม่</span>
+                        <span>แก้ไขและส่งใหม่</span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* กล่องเหตุผลกรณี Admin ส่งกลับแก้ไขโครงงาน */}
                 {p.status === 'REVISION_REQUIRED' && p.reject_reason && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-                    <strong>เหตุผลที่ผู้ดูแลระบบส่งกลับแก้ไข:</strong> {p.reject_reason}
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    <strong>เหตุผลที่ต้องแก้ไข:</strong> {p.reject_reason}
                   </div>
                 )}
 
-                {/* ประวัติเล่มรายงานทุกเวอร์ชัน (รวม PENDING และ REVISION_REQUIRED ของเจ้าของ) */}
                 {reportFiles.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                      <History className="h-3.5 w-3.5 text-slate-500" />
+                  <div className="space-y-2.5">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                      <History className="h-3.5 w-3.5" />
                       ประวัติเล่มรายงาน ({reportFiles.length} เวอร์ชัน)
                     </p>
-                    <div className="overflow-x-auto rounded-xl border border-slate-200">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 font-bold text-slate-600">
+                    <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
                           <tr>
-                            <th className="px-3 py-2">เวอร์ชัน</th>
-                            <th className="px-3 py-2">ชื่อไฟล์</th>
-                            <th className="px-3 py-2">หมายเหตุการแก้ไข</th>
-                            <th className="px-3 py-2">สถานะ</th>
-                            <th className="px-3 py-2 text-right">ดูตัวอย่าง</th>
+                            <th className="px-4 py-3">เวอร์ชัน</th>
+                            <th className="px-4 py-3">ชื่อไฟล์</th>
+                            <th className="px-4 py-3">หมายเหตุการแก้ไข</th>
+                            <th className="px-4 py-3">สถานะ</th>
+                            <th className="px-4 py-3 text-right">ตัวอย่าง</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {reportFiles.map((f) => (
-                            <tr key={f.file_id}>
-                              <td className="px-3 py-2 font-mono font-bold">
+                            <tr key={f.file_id} className="hover:bg-slate-50/60">
+                              <td className="px-4 py-3 font-mono text-xs font-bold text-slate-800">
                                 v{f.version_number}
                                 {f.is_latest && (
-                                  <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 font-sans text-[10px] text-emerald-800">
-                                    แสดงบนคลัง
+                                  <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-700">
+                                    ฉบับล่าสุด
                                   </span>
                                 )}
                               </td>
-                              <td className="px-3 py-2">{f.file_name}</td>
-                              <td className="px-3 py-2 text-slate-600">
+                              <td className="px-4 py-3 text-xs text-slate-700">
+                                {f.file_name}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-slate-600">
                                 {f.change_note || '—'}
                                 {f.approval_status === 'REVISION_REQUIRED' &&
                                   f.reject_reason && (
-                                    <p className="mt-0.5 text-rose-700">
-                                      เหตุผลส่งกลับ: {f.reject_reason}
+                                    <p className="mt-1 text-rose-700">
+                                      ส่งกลับ: {f.reject_reason}
                                     </p>
                                   )}
                               </td>
-                              <td className="px-3 py-2">
+                              <td className="px-4 py-3">
                                 <span
-                                  className={`rounded-full px-2 py-0.5 font-semibold ${
+                                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                     FILE_STATUS_BADGE[f.approval_status].className
                                   }`}
                                 >
                                   {FILE_STATUS_BADGE[f.approval_status].label}
                                 </span>
                               </td>
-                              <td className="px-3 py-2 text-right">
+                              <td className="px-4 py-3 text-right">
                                 <button
                                   type="button"
                                   onClick={() => setPreviewFile(f)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                                  className="ui-btn-secondary h-8 px-3 text-xs"
                                 >
                                   <Eye className="h-3.5 w-3.5" />
-                                  <span>Preview</span>
+                                  <span>ดูไฟล์</span>
                                 </button>
                               </td>
                             </tr>
@@ -414,52 +388,56 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
         </div>
       )}
 
-      {/* โมดอลอัปโหลดเล่มรายงานฉบับแก้ไข (UC-07) */}
+      {/* โมดอลอัปเดตเล่มรายงานฉบับแก้ไข (UC-07) */}
       {revTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setRevTarget(null)}
+        >
           <form
             onSubmit={handleSubmitRevision}
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  อัปโหลดเล่มรายงานฉบับแก้ไข (New Version — UC-07)
+                  อัปโหลดเล่มรายงานฉบับแก้ไข
                 </h2>
                 <p className="truncate text-xs text-slate-500">{revTarget.title_th}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setRevTarget(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="flex items-start gap-2 rounded-xl bg-blue-50/70 p-3 text-xs text-blue-800">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                ระหว่างรอผู้ดูแลระบบตรวจสอบ เล่มรายงานเวอร์ชันเดิมจะยังคงเผยแพร่อยู่บนหน้าคลังสาธารณะตามปกติ
+                ระหว่างรออนุมัติ เล่มรายงานเวอร์ชันเดิมจะยังคงแสดงบนหน้าคลังตามปกติ
               </span>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                ไฟล์เล่มรายงานฉบับแก้ไข (.pdf ไม่เกิน 100 MB) *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                ไฟล์เล่มรายงาน (.pdf ไม่เกิน 100 MB) *
               </label>
               <input
                 type="file"
                 accept=".pdf,application/pdf"
                 required
                 onChange={(e) => setRevFile(e.target.files?.[0] ?? null)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                หมายเหตุการแก้ไข (Change Note) *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                หมายเหตุการแก้ไข *
               </label>
               <textarea
                 value={changeNote}
@@ -468,8 +446,8 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                 minLength={3}
                 maxLength={500}
                 rows={3}
-                placeholder="เช่น แก้ไขตารางผลการทดลองบทที่ 4 และปรับรูปแบบบรรณานุกรม..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                placeholder="อธิบายจุดที่ปรับปรุงแก้ไข..."
+                className="ui-textarea"
               />
             </div>
 
@@ -477,11 +455,11 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
               <div className="space-y-1">
                 <div className="flex justify-between text-xs font-semibold">
                   <span>กำลังอัปโหลด...</span>
-                  <span>{uploadProgress}%</span>
+                  <span className="font-mono">{uploadProgress}%</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className="h-full bg-slate-900 transition-all"
+                    className="h-full bg-blue-600 transition-all"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -492,38 +470,42 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
               <button
                 type="button"
                 onClick={() => setRevTarget(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                className="ui-btn-secondary"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
                 disabled={isUploading || !revFile || changeNote.trim().length < 3}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="ui-btn-primary"
               >
-                {isUploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>ส่งเล่มรายงานฉบับแก้ไขเพื่อรออนุมัติ</span>
+                {isUploading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>ส่งรออนุมัติ</span>
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* โมดอลแก้ไขและส่งโครงงานที่ถูกตีกลับเข้าตรวจใหม่ (AD-02 Return Loop) */}
+      {/* โมดอลแก้ไขและส่งโครงงานที่ถูกตีกลับใหม่ */}
       {resubmitTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setResubmitTarget(null)}
+        >
           <form
             onSubmit={handleResubmitProject}
-            className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-white p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-slate-900">
-                แก้ไขข้อมูล/ไฟล์และส่งตรวจสอบใหม่ ({resubmitTarget.project_id})
+                แก้ไขข้อมูลและส่งตรวจสอบใหม่
               </h2>
               <button
                 type="button"
                 onClick={() => setResubmitTarget(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -536,7 +518,7 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 ชื่อโครงงาน (ภาษาไทย) *
               </label>
               <input
@@ -544,12 +526,12 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                 value={editTitleTh}
                 onChange={(e) => setEditTitleTh(e.target.value)}
                 required
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="ui-input"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 ชื่อโครงงาน (ภาษาอังกฤษ) *
               </label>
               <input
@@ -557,12 +539,12 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                 value={editTitleEn}
                 onChange={(e) => setEditTitleEn(e.target.value)}
                 required
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="ui-input"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 บทคัดย่อ *
               </label>
               <textarea
@@ -570,40 +552,40 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                 onChange={(e) => setEditAbstract(e.target.value)}
                 required
                 rows={3}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="ui-textarea"
               />
             </div>
 
             <div className="space-y-2 border-t border-slate-100 pt-3">
-              <p className="text-xs font-bold text-slate-700">
+              <p className="text-xs font-semibold text-slate-600">
                 เปลี่ยนไฟล์เฉพาะรายการที่ต้องแก้ไข (เว้นว่างหากใช้ไฟล์เดิม)
               </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <label className="rounded-lg border border-slate-200 p-2 text-xs">
-                  <span className="block font-semibold">เล่มรายงาน (.pdf)</span>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <label className="rounded-xl border border-slate-200 p-2.5 text-xs">
+                  <span className="block font-semibold text-slate-700">เล่มรายงาน (.pdf)</span>
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
                     onChange={(e) => setReplaceReport(e.target.files?.[0] ?? null)}
-                    className="mt-1 w-full text-[11px]"
+                    className="mt-1.5 w-full text-[11px]"
                   />
                 </label>
-                <label className="rounded-lg border border-slate-200 p-2 text-xs">
-                  <span className="block font-semibold">โปสเตอร์ (.pdf/.png/.jpg)</span>
+                <label className="rounded-xl border border-slate-200 p-2.5 text-xs">
+                  <span className="block font-semibold text-slate-700">โปสเตอร์</span>
                   <input
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
                     onChange={(e) => setReplacePoster(e.target.files?.[0] ?? null)}
-                    className="mt-1 w-full text-[11px]"
+                    className="mt-1.5 w-full text-[11px]"
                   />
                 </label>
-                <label className="rounded-lg border border-slate-200 p-2 text-xs">
-                  <span className="block font-semibold">สไลด์ (.pdf)</span>
+                <label className="rounded-xl border border-slate-200 p-2.5 text-xs">
+                  <span className="block font-semibold text-slate-700">สไลด์ (.pdf)</span>
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
                     onChange={(e) => setReplaceSlides(e.target.files?.[0] ?? null)}
-                    className="mt-1 w-full text-[11px]"
+                    className="mt-1.5 w-full text-[11px]"
                   />
                 </label>
               </div>
@@ -613,17 +595,13 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
               <button
                 type="button"
                 onClick={() => setResubmitTarget(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                className="ui-btn-secondary"
               >
                 ยกเลิก
               </button>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                {isUploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>ส่งกลับเข้าตรวจสอบใหม่</span>
+              <button type="submit" disabled={isUploading} className="ui-btn-primary">
+                {isUploading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>ส่งตรวจสอบใหม่</span>
               </button>
             </div>
           </form>

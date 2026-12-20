@@ -1,40 +1,21 @@
 /**
- * หน้ารายละเอียดโครงงาน (UC-02 & UC-03)
- * แสดงข้อมูลเมตา สมาชิก คำสำคัญ บทคัดย่อ ไฟล์ทั้ง 3 ประเภท และประวัติเวอร์ชันเล่มรายงาน
+ * หน้ารายละเอียดโครงงาน (UC-02 & UC-03) — สไตล์แถบหัว Tint + ฝัง PDF.js ด้านซ้าย
  */
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { connection } from 'next/server';
-import { ArrowLeft, Calendar, FolderKanban, GraduationCap, Tag, User, Users } from 'lucide-react';
+import { ArrowLeft, Download, Lock } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import ProjectDetailClient from '@/components/projects/ProjectDetailClient';
+import { buildThaiCitation, formatCpeProjectCode } from '@/lib/project-code';
+import CiteProjectButton from '@/components/projects/CiteProjectButton';
+import ProjectDetailWorkspace from '@/components/projects/ProjectDetailWorkspace';
 
-export default function ProjectDetailPage({
+export const instant = false;
+
+export default async function ProjectDetailPage({
   params,
 }: {
   params: Promise<{ projectId: string }>;
 }) {
-  return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-500 sm:px-6">
-          กำลังโหลดรายละเอียดโครงงาน...
-        </div>
-      }
-    >
-      <ProjectDetailContent params={params} />
-    </Suspense>
-  );
-}
-
-async function ProjectDetailContent({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
-  await connection();
-
   const { projectId } = await params;
   const [user, project] = await Promise.all([
     getCurrentUser(),
@@ -44,7 +25,7 @@ async function ProjectDetailContent({
         advisor: { select: { user_id: true, full_name: true } },
         category: { select: { category_name: true } },
         academicYear: { select: { year_label: true } },
-        program: { select: { program_name: true } },
+        program: { select: { program_id: true, program_name: true } },
         members: true,
         keywords: { include: { keyword: true } },
         files: {
@@ -66,23 +47,38 @@ async function ProjectDetailContent({
   if (!project || (project.status !== 'PUBLISHED' && !isRelatedUser)) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-3">
+        <div className="ui-card p-8 space-y-4">
           <h1 className="text-lg font-bold text-slate-900">
             ไม่พบข้อมูลโครงงานหรือโครงงานนี้ยังไม่เปิดเผยแพร่
           </h1>
-          <Link
-            href="/projects"
-            className="inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-          >
-            กลับไปหน้าคลังโครงงาน
+          <Link href="/" className="ui-btn-primary">
+            กลับหน้าคลังโครงงาน
           </Link>
         </div>
       </main>
     );
   }
 
+  const cpeCode = formatCpeProjectCode({
+    yearLabel: project.academicYear.year_label,
+    programName: project.program.program_name,
+    programId: project.program.program_id,
+  });
+
+  const citationText = buildThaiCitation({
+    members: project.members.map((m) => m.member_name),
+    yearLabel: project.academicYear.year_label,
+    titleTh: project.title_th,
+    programName: project.program.program_name,
+    cpeCode,
+  });
+
   const visibleFiles = project.files
-    .filter((f) => f.approval_status === 'APPROVED' || (project.status !== 'PUBLISHED' && isRelatedUser))
+    .filter(
+      (f) =>
+        f.approval_status === 'APPROVED' ||
+        (project.status !== 'PUBLISHED' && isRelatedUser)
+    )
     .map((f) => ({
       file_id: f.file_id,
       file_type: f.file_type,
@@ -95,106 +91,86 @@ async function ProjectDetailContent({
       uploaded_at: f.uploaded_at.toISOString(),
     }));
 
+  const latestReport =
+    visibleFiles.find((f) => f.file_type === 'REPORT' && f.is_latest) ??
+    visibleFiles.find((f) => f.file_type === 'REPORT') ??
+    null;
+
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <Link
-        href="/projects"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>กลับไปหน้าคลังโครงงาน</span>
-      </Link>
+    <div>
+      {/* แถบหัวสีคราม-ลาเวนเดอร์อ่อน (สไตล์ image_af8deb.png) */}
+      <section className="ui-hero-band">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <Link
+            href="/"
+            className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1e3a8a]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>คลังโครงงานทั้งหมด</span>
+          </Link>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
-            <Calendar className="h-3.5 w-3.5" />
-            ปีการศึกษา {project.academicYear.year_label}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700">
-            <FolderKanban className="h-3.5 w-3.5" />
-            {project.category.category_name}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
-            <GraduationCap className="h-3.5 w-3.5" />
-            {project.program.program_name}
-          </span>
-          {project.status !== 'PUBLISHED' && (
-            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">
-              สถานะปัจจุบัน: {project.status}
-            </span>
-          )}
-        </div>
-
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            {project.title_th}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">{project.title_en}</p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 border-y border-slate-100 py-4 text-sm sm:grid-cols-2">
-          <div>
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-              <Users className="h-3.5 w-3.5" />
-              คณะผู้จัดทำ ({project.members.length} คน)
-            </p>
-            <ul className="space-y-0.5 text-slate-800">
-              {project.members.map((m) => (
-                <li key={m.member_id}>
-                  {m.member_name}{' '}
-                  {m.student_code && (
-                    <span className="font-mono text-xs text-slate-500">
-                      ({m.student_code})
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-              <User className="h-3.5 w-3.5" />
-              อาจารย์ที่ปรึกษาหลัก
-            </p>
-            <p className="font-medium text-slate-800">{project.advisor.full_name}</p>
-
-            {project.keywords.length > 0 && (
-              <div className="mt-3">
-                <p className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-500">
-                  <Tag className="h-3.5 w-3.5" />
-                  คำสำคัญ
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {project.keywords.map((k) => (
-                    <Link
-                      key={k.keyword_id}
-                      href={`/projects?q=${encodeURIComponent(k.keyword.keyword_name)}`}
-                      className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
-                    >
-                      #{k.keyword.keyword_name}
-                    </Link>
-                  ))}
-                </div>
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono font-bold text-[#1e3a8a]">{cpeCode}</span>
+                <span className="text-slate-300">•</span>
+                <span className="rounded-md bg-white/80 px-2 py-0.5 font-semibold text-indigo-700">
+                  {project.category.category_name}
+                </span>
+                {project.status !== 'PUBLISHED' && (
+                  <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                    {project.status}
+                  </span>
+                )}
               </div>
-            )}
-          </div>
-        </div>
 
-        <div>
-          <h2 className="mb-1.5 text-sm font-bold text-slate-900">บทคัดย่อ (Abstract)</h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
-            {project.abstract}
-          </p>
+              <h1 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
+                {project.title_th}
+              </h1>
+              <p className="text-sm text-slate-500">{project.title_en}</p>
+            </div>
+
+            {/* ปุ่มหลักฝั่งขวา */}
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {latestReport &&
+                (user ? (
+                  <a
+                    href={`/api/projects/files/${latestReport.file_id}?mode=download`}
+                    className="ui-btn-primary"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>ดาวน์โหลดเล่ม PDF</span>
+                  </a>
+                ) : (
+                  <Link
+                    href={`/login?next=/projects/${project.project_id}`}
+                    className="ui-btn-primary"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>เข้าสู่ระบบเพื่อดาวน์โหลด</span>
+                  </Link>
+                ))}
+
+              <CiteProjectButton citationText={citationText} cpeCode={cpeCode} />
+            </div>
+          </div>
         </div>
       </section>
 
-      <ProjectDetailClient
-        projectId={project.project_id}
-        isLoggedIn={Boolean(user)}
-        files={visibleFiles}
-      />
-    </main>
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+        <ProjectDetailWorkspace
+          projectId={project.project_id}
+          yearLabel={project.academicYear.year_label}
+          programName={project.program.program_name}
+          categoryName={project.category.category_name}
+          advisorName={project.advisor.full_name}
+          members={project.members}
+          keywords={project.keywords.map((k) => k.keyword.keyword_name)}
+          abstractText={project.abstract}
+          isLoggedIn={Boolean(user)}
+          files={visibleFiles}
+        />
+      </main>
+    </div>
   );
 }

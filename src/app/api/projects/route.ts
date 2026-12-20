@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { checkApiRole } from '@/lib/auth';
+import { formatCpeProjectCode } from '@/lib/project-code';
 import {
   deletePrivateFile,
   FILE_LIMITS,
@@ -53,7 +54,9 @@ export async function GET(request: NextRequest) {
   if (categoryId) where.category_id = categoryId;
   if (programId) where.program_id = programId;
 
-  if (q) {
+  const isCodeQuery = /^cpe[-\s]?/i.test(q);
+
+  if (q && !isCodeQuery) {
     where.OR = [
       { title_th: { contains: q } },
       { title_en: { contains: q } },
@@ -92,7 +95,18 @@ export async function GET(request: NextRequest) {
     orderBy: [{ approved_at: 'desc' }, { project_id: 'desc' }],
   });
 
-  return NextResponse.json({ projects });
+  const visibleProjects = isCodeQuery
+    ? projects.filter((project) => {
+        const code = formatCpeProjectCode({
+          yearLabel: project.academicYear.year_label,
+          programName: project.program.program_name,
+          programId: project.program.program_id,
+        });
+        return code.toLocaleLowerCase().includes(q.toLocaleLowerCase());
+      })
+    : projects;
+
+  return NextResponse.json({ projects: visibleProjects });
 }
 
 export async function POST(request: NextRequest) {
