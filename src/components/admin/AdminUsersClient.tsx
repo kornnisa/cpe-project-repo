@@ -305,45 +305,7 @@ export default function AdminUsersClient({
   };
 
   return (
-    <div className="space-y-5">
-      {/* แถบหัวข้อและปุ่มหลัก */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            จัดการบัญชีผู้ใช้งาน (UC-13)
-          </h1>
-          <p className="text-xs text-slate-500">
-            สร้างบัญชีรายบุคคล นำเข้าแบบกลุ่มด้วย CSV รีเซ็ตรหัสผ่าน และระงับสิทธิ์การใช้งาน
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setShowCsvPanel((v) => !v);
-              setShowCreateForm(false);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Upload className="h-4 w-4" />
-            <span>นำเข้ากลุ่ม (CSV)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowCreateForm((v) => !v);
-              setShowCsvPanel(false);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>เพิ่มบัญชีผู้ใช้งาน</span>
-          </button>
-        </div>
-      </div>
-
+    <div className="space-y-3">
       {/* กล่องแจ้งเตือนผลการทำงาน / รายงานข้อผิดพลาด CSV รายแถว */}
       {feedback && (
         <div
@@ -567,22 +529,22 @@ export default function AdminUsersClient({
       )}
 
       {/* แถบค้นหาและตัวกรอง */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-        <div className="relative flex-1 min-w-[220px]">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
+        <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ค้นหาชื่อ-นามสกุล, อีเมล หรือรหัสนักศึกษา..."
-            className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-slate-900"
+            className="ui-input h-9 pl-9 text-xs"
           />
         </div>
 
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          className="ui-input h-9 w-auto min-w-28 text-xs"
         >
           <option value="ALL">ทุกบทบาท</option>
           <option value="STUDENT">นักศึกษา</option>
@@ -593,26 +555,52 @@ export default function AdminUsersClient({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          className="ui-input h-9 w-auto min-w-28 text-xs"
         >
           <option value="ALL">ทุกสถานะ</option>
           <option value="ACTIVE">ใช้งานปกติ</option>
           <option value="SUSPENDED">ระงับสิทธิ์</option>
         </select>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowCsvPanel((v) => !v);
+            setShowCreateForm(false);
+          }}
+          className="ui-btn-secondary h-9 rounded-lg px-3 text-xs"
+        >
+          <Upload className="h-4 w-4" />
+          <span>นำเข้า CSV</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowCreateForm((v) => !v);
+            setShowCsvPanel(false);
+          }}
+          className="ui-btn-primary h-9 rounded-lg px-3 text-xs"
+        >
+          <UserPlus className="h-4 w-4" />
+          <span>เพิ่มบัญชี</span>
+        </button>
       </div>
 
       {/* ตารางรายชื่อผู้ใช้งาน */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+            <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold text-slate-500">
               <tr>
                 <th className="px-4 py-3">ชื่อ-นามสกุล</th>
                 <th className="px-4 py-3">อีเมล</th>
                 <th className="px-4 py-3">รหัสนักศึกษา</th>
                 <th className="px-4 py-3">บทบาท</th>
                 <th className="px-4 py-3">สถานะ</th>
-                <th className="px-4 py-3 text-right">จัดการ</th>
+                <th className="px-4 py-3 text-right">
+                  <span className="sr-only">การดำเนินการ</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -633,7 +621,7 @@ export default function AdminUsersClient({
                   const isSelf = u.user_id === currentAdminId;
                   return (
                     <tr key={u.user_id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-medium text-slate-900">
+                      <td className="px-3 py-2.5 font-semibold text-slate-800">
                         {u.full_name}
                         {isSelf && (
                           <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
@@ -641,16 +629,16 @@ export default function AdminUsersClient({
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                      <td className="px-3 py-2.5 font-mono text-[10px] text-slate-500">
                         {u.email}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                      <td className="px-3 py-2.5 font-mono text-[10px] text-slate-500">
                         {u.student_code ?? '—'}
                       </td>
-                      <td className="px-4 py-3 text-xs font-semibold">
+                      <td className="px-3 py-2.5 text-[11px] font-medium">
                         {ROLE_THAI[u.role]}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             u.status === 'ACTIVE'
@@ -661,7 +649,7 @@ export default function AdminUsersClient({
                           {u.status === 'ACTIVE' ? 'ใช้งานปกติ' : 'ระงับสิทธิ์'}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -669,7 +657,7 @@ export default function AdminUsersClient({
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                            <span>แก้ไข/รีเซ็ต</span>
+                            <span>แก้ไข</span>
                           </button>
 
                           <button

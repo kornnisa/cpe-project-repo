@@ -3,14 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, BookOpen, LoaderCircle, Search } from 'lucide-react';
-import { formatCpeProjectCode } from '@/lib/project-code';
 
 interface SearchProjectHit {
   project_id: string;
   title_th: string;
-  academicYear: { year_label: string };
-  category: { category_name: string };
-  program: { program_id: string; program_name: string };
 }
 
 interface CommandSearchModalProps {
@@ -126,33 +122,21 @@ export default function CommandSearchModal({ open, onClose }: CommandSearchModal
                 ไม่พบโครงงานที่ตรงกับคำค้นหา
               </div>
             ) : (
-              results.map((project) => {
-                const cpeCode = formatCpeProjectCode({
-                  yearLabel: project.academicYear.year_label,
-                  programName: project.program.program_name,
-                  programId: project.program.program_id,
-                });
-
-                return (
-                  <button
-                    key={project.project_id}
-                    type="button"
-                    onClick={() => handleGoProject(project.project_id)}
-                    className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-blue-50/60"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-blue-600">{cpeCode}</span>
-                        <span className="text-[11px] text-slate-400">{project.category.category_name}</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-sm font-medium text-slate-800 group-hover:text-blue-700">
-                        {project.title_th}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-blue-600" />
-                  </button>
-                );
-              })
+              results.map((project) => (
+                <button
+                  key={project.project_id}
+                  type="button"
+                  onClick={() => handleGoProject(project.project_id)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-blue-50/60"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-800 group-hover:text-blue-700">
+                      {project.title_th}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-blue-600" />
+                </button>
+              ))
             )}
           </div>
         </div>

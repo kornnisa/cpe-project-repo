@@ -37,17 +37,6 @@ export default async function RootLayout({
         <Navbar user={user} />
 
         <div className="flex-1">{children}</div>
-
-        <footer className="mt-14 border-t border-slate-200/90 bg-white/80">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:px-6">
-            <span className="font-medium text-slate-700">
-              CPE Project Hub • สาขาวิชาวิศวกรรมคอมพิวเตอร์
-            </span>
-            <span className="font-mono text-[11px] text-slate-400">
-              4YR • 2YR • 2YS
-            </span>
-          </div>
-        </footer>
       </body>
     </html>
   );

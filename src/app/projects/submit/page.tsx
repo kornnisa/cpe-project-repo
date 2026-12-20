@@ -70,7 +70,15 @@ async function SubmitProjectContent() {
         orderBy: { year_label: 'desc' },
       }),
       prisma.program.findMany({
-        where: { is_active: true },
+        where: {
+          is_active: true,
+          program_name: {
+            notIn: [
+              'ปริญญาตรี 4 ปี (ภาคสมบท)',
+              'ปริญญาตรี 4 ปี (ภาคสมทบ)',
+            ],
+          },
+        },
         orderBy: { program_id: 'asc' },
       }),
       prisma.user.findMany({

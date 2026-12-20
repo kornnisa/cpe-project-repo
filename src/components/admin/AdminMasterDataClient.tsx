@@ -184,25 +184,22 @@ export default function AdminMasterDataClient({
 
   const tabConfig: Record<
     TabKey,
-    { label: string; placeholder: string; icon: React.ReactNode; count: number }
+    { label: string; placeholder: string; icon: React.ReactNode }
   > = {
     category: {
       label: 'หมวดหมู่โครงงาน',
       placeholder: 'เช่น Game Development, Cloud Computing...',
       icon: <FolderKanban className="h-4 w-4" />,
-      count: categories.length,
     },
     year: {
       label: 'ปีการศึกษา',
       placeholder: 'กรอก พ.ศ. 4 หลัก เช่น 2570',
       icon: <Calendar className="h-4 w-4" />,
-      count: academicYears.length,
     },
     program: {
       label: 'หลักสูตร / ภาคเรียน',
-      placeholder: 'เช่น ปริญญาตรี 4 ปี (ภาคสมทบ)',
+      placeholder: 'ระบุชื่อหลักสูตร',
       icon: <GraduationCap className="h-4 w-4" />,
-      count: programs.length,
     },
   };
 
@@ -232,18 +229,9 @@ export default function AdminMasterDataClient({
           }));
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">
-          จัดการข้อมูลพื้นฐานระบบ (UC-14)
-        </h1>
-        <p className="text-xs text-slate-500">
-          จัดการหมวดหมู่โครงงาน ปีการศึกษา และหลักสูตร/ภาคเรียน 3 แบบ พร้อมป้องกันการลบรายการที่มีโครงงานอ้างอิงอยู่
-        </p>
-      </div>
-
+    <div className="space-y-3">
       {/* แท็บสลับ 3 ประเภทข้อมูลพื้นฐาน */}
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
         {(Object.keys(tabConfig) as TabKey[]).map((key) => {
           const item = tabConfig[key];
           const active = activeTab === key;
@@ -257,21 +245,14 @@ export default function AdminMasterDataClient({
                 setEditingId(null);
                 setFeedback(null);
               }}
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                 active
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'bg-[#1e3a8a] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-indigo-50 hover:text-[#1e3a8a]'
               }`}
             >
-              {item.icon}
+              <span className="hidden sm:inline-flex">{item.icon}</span>
               <span>{item.label}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {item.count}
-              </span>
             </button>
           );
         })}
@@ -298,7 +279,7 @@ export default function AdminMasterDataClient({
       {/* ฟอร์มเพิ่มรายการใหม่ */}
       <form
         onSubmit={handleAdd}
-        className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs"
       >
         <input
           type="text"
@@ -306,12 +287,12 @@ export default function AdminMasterDataClient({
           onChange={(e) => setNewValue(e.target.value)}
           placeholder={tabConfig[activeTab].placeholder}
           maxLength={activeTab === 'year' ? 4 : 100}
-          className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-slate-900"
+          className="ui-input h-9 min-w-[180px] flex-1 text-xs"
         />
         <button
           type="submit"
           disabled={isBusy || !newValue.trim()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          className="ui-btn-primary h-9 rounded-lg px-3 text-xs"
         >
           {isBusy ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -323,15 +304,17 @@ export default function AdminMasterDataClient({
       </form>
 
       {/* ตารางรายการข้อมูลพื้นฐาน */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold text-slate-500">
             <tr>
-              <th className="px-4 py-3">รหัสอ้างอิง</th>
-              <th className="px-4 py-3">ชื่อรายการ</th>
-              <th className="px-4 py-3 text-center">โครงงานที่อ้างอิง</th>
-              {activeTab !== 'year' && <th className="px-4 py-3">สถานะ</th>}
-              <th className="px-4 py-3 text-right">จัดการ</th>
+              <th className="px-3 py-2.5">รหัสอ้างอิง</th>
+              <th className="px-3 py-2.5">ชื่อรายการ</th>
+              <th className="px-3 py-2.5 text-center">โครงงานที่อ้างอิง</th>
+              {activeTab !== 'year' && <th className="px-3 py-2.5">สถานะ</th>}
+              <th className="px-3 py-2.5 text-right">
+                <span className="sr-only">การดำเนินการ</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -339,10 +322,10 @@ export default function AdminMasterDataClient({
               const isEditing = editingId === row.id;
               return (
                 <tr key={row.id} className="hover:bg-slate-50/60">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                  <td className="px-3 py-2.5 font-mono text-[10px] text-slate-400">
                     {row.id}
                   </td>
-                  <td className="px-4 py-3 font-medium text-slate-900">
+                  <td className="px-3 py-2.5 font-semibold text-slate-800">
                     {isEditing ? (
                       <div className="flex items-center gap-1.5">
                         <input
@@ -374,12 +357,12 @@ export default function AdminMasterDataClient({
                       row.label
                     )}
                   </td>
-                  <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-slate-700">
+                  <td className="px-3 py-2.5 text-center text-[10px] font-medium text-slate-500">
                     {row.projectCount} โครงงาน
                   </td>
 
                   {activeTab !== 'year' && (
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2.5">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           row.isActive
@@ -392,7 +375,7 @@ export default function AdminMasterDataClient({
                     </td>
                   )}
 
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"

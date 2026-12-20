@@ -34,8 +34,6 @@ function getInitials(fullName: string): string {
 export default function Navbar({ user }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const isChapterReviewDetail =
-    pathname.startsWith('/reviews/') && !pathname.startsWith('/reviews/project/');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -117,31 +115,23 @@ export default function Navbar({ user }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur">
       <div
-        className={`mx-auto flex ${
-          isChapterReviewDetail ? 'h-12' : 'h-16'
-        } max-w-6xl items-center justify-between gap-4 px-4 sm:px-6`}
+        className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
       >
         {/* ซ้าย: โลโก้กล่อง CPE ตาม Figma */}
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <div
-            className={`flex items-center justify-center rounded-lg bg-[#1e3a8a] font-mono font-bold text-white shadow-xs ${
-              isChapterReviewDetail ? 'h-7 w-7 text-[9px]' : 'h-9 w-9 text-xs'
-            }`}
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1e3a8a] font-mono text-xs font-bold text-white shadow-xs"
           >
             CPE
           </div>
           <div className="leading-tight">
             <span
-              className={`block font-bold tracking-tight text-slate-900 ${
-                isChapterReviewDetail ? 'text-[10px]' : 'text-sm'
-              }`}
+              className="block text-sm font-bold tracking-tight text-slate-900"
             >
               CPE Project Hub
             </span>
             <span
-              className={`hidden text-slate-500 sm:block ${
-                isChapterReviewDetail ? 'text-[8px]' : 'text-[11px]'
-              }`}
+              className="hidden text-[11px] text-slate-500 sm:block"
             >
               วิศวกรรมคอมพิวเตอร์
             </span>
@@ -156,11 +146,7 @@ export default function Navbar({ user }: NavbarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex h-full items-center transition-colors ${
-                  isChapterReviewDetail
-                    ? 'px-3 text-[10px]'
-                    : 'px-3.5 text-sm'
-                } ${
+                className={`relative flex h-full items-center px-3.5 text-sm transition-colors ${
                   active
                     ? 'font-bold text-[#1e3a8a]'
                     : 'font-medium text-slate-600 hover:text-slate-900'
@@ -180,9 +166,7 @@ export default function Navbar({ user }: NavbarProps) {
           {!user ? (
             <Link
               href="/login"
-              className={`inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] font-semibold text-white shadow-xs transition hover:bg-[#172e6e] ${
-                isChapterReviewDetail ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
-              }`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1e3a8a] px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-[#172e6e]"
             >
               <LogIn className="h-4 w-4" />
               <span>เข้าสู่ระบบ</span>
@@ -195,29 +179,21 @@ export default function Navbar({ user }: NavbarProps) {
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className={`flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white pl-1.5 transition hover:border-indigo-300 hover:bg-slate-50 ${
-                    isChapterReviewDetail ? 'h-8 pr-2.5' : 'h-10 pr-3'
-                  }`}
+                  className="flex h-10 items-center gap-2.5 rounded-full border border-slate-200/90 bg-white pl-1.5 pr-3 transition hover:border-indigo-300 hover:bg-slate-50"
                 >
                   <span
-                    className={`flex items-center justify-center rounded-full bg-indigo-100 font-bold text-[#1e3a8a] ${
-                      isChapterReviewDetail ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-xs'
-                    }`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-[#1e3a8a]"
                   >
                     {getInitials(user.full_name)}
                   </span>
                   <div className="text-left leading-tight">
                     <p
-                      className={`max-w-[130px] truncate font-bold text-slate-900 ${
-                        isChapterReviewDetail ? 'text-[9px]' : 'text-xs'
-                      }`}
+                      className="max-w-[130px] truncate text-xs font-bold text-slate-900"
                     >
                       {user.full_name}
                     </p>
                     <p
-                      className={`text-slate-500 ${
-                        isChapterReviewDetail ? 'text-[8px]' : 'text-[10px]'
-                      }`}
+                      className="text-[10px] text-slate-500"
                     >
                       {ROLE_LABEL[user.role]}
                     </p>
@@ -253,9 +229,7 @@ export default function Navbar({ user }: NavbarProps) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className={`inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 md:hidden ${
-              isChapterReviewDetail ? 'h-8 w-8' : 'h-9 w-9'
-            }`}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 md:hidden"
             aria-label="เปิดเมนู"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}

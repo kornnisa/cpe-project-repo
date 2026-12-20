@@ -174,60 +174,55 @@ export default function AdminApprovalsClient({
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">
-          ตรวจสอบและอนุมัติโครงงานขึ้นคลัง (UC-08 — Admin Only)
-        </h1>
-        <p className="text-xs text-slate-500">
-          ตรวจสอบความถูกต้องของข้อมูลและไฟล์ 3 ประเภท พร้อมระบบตรวจสอบการผ่านอาจารย์ที่ปรึกษาอัตโนมัติ
-        </p>
-      </div>
-
+    <div className="space-y-3">
       {/* แท็บเลือกคิว 2 ประเภท */}
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
         <button
           type="button"
           onClick={() => setActiveTab('projects')}
-          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${
             activeTab === 'projects'
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'bg-[#1e3a8a] text-white shadow-xs'
+              : 'text-slate-600 hover:bg-indigo-50 hover:text-[#1e3a8a]'
           }`}
         >
           <FolderClock className="h-4 w-4" />
           <span>คำขอเผยแพร่โครงงานใหม่</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              activeTab === 'projects'
-                ? 'bg-white/20 text-white'
-                : 'bg-amber-100 text-amber-800'
-            }`}
-          >
-            {projects.length}
-          </span>
+          {projects.length > 0 && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                activeTab === 'projects'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {projects.length}
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('revisions')}
-          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${
             activeTab === 'revisions'
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'bg-[#1e3a8a] text-white shadow-xs'
+              : 'text-slate-600 hover:bg-indigo-50 hover:text-[#1e3a8a]'
           }`}
         >
           <History className="h-4 w-4" />
           <span>คำขออัปเดตแก้ไขเล่มรายงาน</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              activeTab === 'revisions'
-                ? 'bg-white/20 text-white'
-                : 'bg-amber-100 text-amber-800'
-            }`}
-          >
-            {revisions.length}
-          </span>
+          {revisions.length > 0 && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                activeTab === 'revisions'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {revisions.length}
+            </span>
+          )}
         </button>
       </div>
 

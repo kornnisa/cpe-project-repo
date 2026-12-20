@@ -5,10 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowRight,
-  CheckCircle2,
-  Clock,
   FolderPlus,
   Loader2,
   Plus,
@@ -17,7 +14,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { formatCpeProjectCode } from '@/lib/project-code';
 
 export interface ReviewProjectSummary {
   project_id: string;
@@ -100,10 +96,6 @@ export default function ChapterReviewsListClient({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
-
-  const totalPending = projects.reduce((sum, p) => sum + p.pending_count, 0);
-  const totalRevision = projects.reduce((sum, p) => sum + p.revision_count, 0);
-  const totalApproved = projects.reduce((sum, p) => sum + p.approved_count, 0);
 
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -189,24 +181,6 @@ export default function ChapterReviewsListClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* ตัวเลขสรุปกะทัดรัด */}
-            <div className="flex items-center gap-4 rounded-xl border border-indigo-200/80 bg-white/85 px-4 py-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-                <Clock className="h-3.5 w-3.5" />
-                รอตรวจ {totalPending}
-              </span>
-              <span className="h-3.5 w-px bg-slate-200" />
-              <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                แก้ไข {totalRevision}
-              </span>
-              <span className="h-3.5 w-px bg-slate-200" />
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                ผ่าน {totalApproved}
-              </span>
-            </div>
-
             {!isAdvisor && (
               <button
                 type="button"
@@ -244,7 +218,7 @@ export default function ChapterReviewsListClient({
 
           <div className="inline-flex flex-wrap gap-1.5">
             {[
-              { key: 'ALL', label: `ทั้งหมด (${projects.length})` },
+              { key: 'ALL', label: 'ทั้งหมด' },
               { key: 'PENDING', label: 'มีบทรอตรวจ' },
               { key: 'REVISION', label: 'มีบทต้องแก้ไข' },
               { key: 'DONE', label: 'ผ่านครบแล้ว' },
@@ -288,10 +262,6 @@ export default function ChapterReviewsListClient({
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {filteredProjects.map((proj) => {
-              const cpeCode = formatCpeProjectCode({
-                yearLabel: proj.year_label,
-                programName: proj.program_name,
-              });
               const hasUrgent = isAdvisor
                 ? proj.pending_count > 0
                 : proj.revision_count > 0;
@@ -305,15 +275,6 @@ export default function ChapterReviewsListClient({
                   }`}
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-[#1e3a8a]">
-                        {cpeCode}
-                      </span>
-                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                        {proj.category_name}
-                      </span>
-                    </div>
-
                     <h2 className="line-clamp-2 text-base font-bold text-slate-900 group-hover:text-[#1e3a8a]">
                       {proj.title_th}
                     </h2>
@@ -324,31 +285,8 @@ export default function ChapterReviewsListClient({
                     </p>
                   </div>
 
-                  {/* แถบสรุปสถานะรายบท + ปุ่มเข้าดู */}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                      {proj.pending_count > 0 && (
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">
-                          รอตรวจ {proj.pending_count} บท
-                        </span>
-                      )}
-                      {proj.revision_count > 0 && (
-                        <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-rose-700">
-                          ต้องแก้ไข {proj.revision_count} บท
-                        </span>
-                      )}
-                      {proj.approved_count > 0 && (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
-                          ผ่านแล้ว {proj.approved_count} บท
-                        </span>
-                      )}
-                      {proj.total_chapters === 0 && (
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-500">
-                          ยังไม่ได้ส่งบทใดๆ
-                        </span>
-                      )}
-                    </div>
-
+                  {/* ปุ่มเข้าดู */}
+                  <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3.5">
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1e3a8a]">
                       <span>เปิดดูรายบท</span>
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />

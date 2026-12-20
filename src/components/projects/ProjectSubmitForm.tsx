@@ -342,9 +342,11 @@ export default function ProjectSubmitForm({
       {/* หัวหน้าจอชัดเจน เป็นสัดส่วน */}
       <div className="ui-hero-band -mx-4 -mt-8 mb-5 flex flex-wrap items-end justify-between gap-4 px-4 py-6 sm:-mx-6 sm:px-6">
         <div className="space-y-1">
-          <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-indigo-600">
-            {isAdmin ? 'นำเข้าเผยแพร่ทันที' : 'ส่งตรวจสอบก่อนขึ้นคลัง'}
-          </span>
+          {!isAdmin && (
+            <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-indigo-600">
+              ส่งตรวจสอบก่อนขึ้นคลัง
+            </span>
+          )}
           <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
             {isAdmin ? 'นำเข้าโครงงานขึ้นคลัง' : 'ส่งโครงงานฉบับสมบูรณ์ขึ้นคลัง'}
           </h1>

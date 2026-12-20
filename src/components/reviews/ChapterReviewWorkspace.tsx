@@ -16,13 +16,12 @@ import {
   FileWarning,
   Loader2,
   MessageSquareText,
+  MoreHorizontal,
   PenTool,
   Redo2,
-  Save,
   Send,
   Trash2,
   Undo2,
-  XCircle,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -67,13 +66,12 @@ const PEN_COLORS = [
   { label: 'แดง (จุดแก้ไข)', value: '#ef4444' },
   { label: 'น้ำเงิน (ข้อเสนอแนะ)', value: '#2563eb' },
   { label: 'เขียว (จุดที่ผ่าน)', value: '#16a34a' },
-  { label: 'ส้ม (เน้นย้ำ)', value: '#f97316' },
 ];
 
 const PEN_SIZES = [
-  { label: 'บาง', px: 2, dotClass: 'h-1.5 w-1.5' },
-  { label: 'กลาง', px: 4, dotClass: 'h-2.5 w-2.5' },
-  { label: 'หนา', px: 7, dotClass: 'h-3.5 w-3.5' },
+  { label: 'บาง', px: 2 },
+  { label: 'กลาง', px: 4 },
+  { label: 'หนา', px: 7 },
 ];
 
 const STATUS_BADGE: Record<
@@ -97,6 +95,7 @@ export default function ChapterReviewWorkspace({
   const isAdvisor = mode === 'advisor';
 
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pdfContainerRef = useRef<HTMLElement | null>(null);
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
   const activeStrokeRef = useRef<AnnotationStroke | null>(null);
@@ -106,12 +105,13 @@ export default function ChapterReviewWorkspace({
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [zoom, setZoom] = useState(1.15);
+  const [zoom, setZoom] = useState(1.2);
+  const [pdfContainerWidth, setPdfContainerWidth] = useState(0);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
 
   // สถานะเครื่องมือขีดเขียน (เฉพาะ Advisor)
-  const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
+  const [tool, setTool] = useState<'pen' | 'eraser' | null>('pen');
   const [penColor, setPenColor] = useState('#ef4444');
   const [penSizePx, setPenSizePx] = useState(4);
 
@@ -154,6 +154,17 @@ export default function ChapterReviewWorkspace({
     [dirtyPages]
   );
   const hasUnsavedChanges = dirtyPageNumbers.length > 0;
+
+  useEffect(() => {
+    const container = pdfContainerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setPdfContainerWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   // รายการเลขหน้าทั้งหมดที่มีรอยขีดเขียน (สำหรับปุ่มลัดกระโดดไปหน้านั้น)
   const annotatedPageNumbers = useMemo(
@@ -351,7 +362,12 @@ export default function ChapterReviewWorkspace({
         const page = await pdfDoc.getPage(currentPage);
         if (cancelled) return;
 
-        const viewport = page.getViewport({ scale: zoom });
+        const baseViewport = page.getViewport({ scale: 1 });
+        const fitScale =
+          pdfContainerWidth > 0
+            ? Math.min(1, pdfContainerWidth / baseViewport.width)
+            : 1;
+        const viewport = page.getViewport({ scale: zoom * fitScale });
         const dpr = window.devicePixelRatio || 1;
 
         pdfCanvas.width = Math.floor(viewport.width * dpr);
@@ -385,7 +401,7 @@ export default function ChapterReviewWorkspace({
         renderTaskRef.current = null;
       }
     };
-  }, [pdfDoc, currentPage, totalPages, zoom]);
+  }, [pdfDoc, currentPage, totalPages, zoom, pdfContainerWidth]);
 
   useEffect(() => {
     redrawAnnotationCanvas(currentStrokes, viewportSize.width, viewportSize.height);
@@ -441,7 +457,7 @@ export default function ChapterReviewWorkspace({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isAdvisor) return;
+    if (!isAdvisor || !tool) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const coords = getLocalCoords(e);
     if (!coords) return;
@@ -658,100 +674,151 @@ export default function ChapterReviewWorkspace({
     }
   };
 
-  return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-slate-100 text-slate-900">
-      {/* แถบหัวเรื่องและควบคุมหน้า PDF */}
-      <header className="sticky top-16 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 max-w-[1600px]">
-          {/* ซ้าย: ปุ่มกลับ + ชื่อบท + สลับเวอร์ชัน */}
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/reviews"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>กลับ</span>
-            </Link>
-
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-sm font-bold text-slate-900">
-                  {submission.chapter_title} (v{submission.version_number})
-                </h1>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    STATUS_BADGE[currentStatus].className
-                  }`}
-                >
-                  {STATUS_BADGE[currentStatus].label}
-                </span>
-                {!isAdvisor && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                    โหมดอ่านอย่างเดียว (Read-Only)
-                  </span>
-                )}
-              </div>
-              <p className="truncate text-[11px] text-slate-500">
-                {submission.project_title_th} • ไฟล์: {submission.file_name}
-              </p>
-            </div>
-          </div>
-
-          {/* กลาง: สลับเวอร์ชัน + เปลี่ยนหน้า + ซูม */}
-          <div className="flex flex-wrap items-center gap-2">
-            {siblingVersions.length > 1 && (
-              <select
-                value={submission.submission_id}
-                onChange={(e) => router.push(`/reviews/${e.target.value}`)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                title="สลับดูประวัติเวอร์ชันของบทนี้"
+  const submissionDetails = (
+    <div className="absolute right-0 top-full z-30 mt-2 w-60 rounded-lg border border-slate-200 bg-white p-3 text-[10px] font-normal text-slate-600 shadow-lg">
+      {siblingVersions.length > 1 && (
+        <label className="flex items-center justify-between gap-2">
+          <span>เวอร์ชันเอกสาร</span>
+          <select
+            value={submission.submission_id}
+            onChange={(event) => router.push(`/reviews/${event.target.value}`)}
+            className="max-w-[150px] rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px]"
+            title="สลับดูประวัติเวอร์ชันของบทนี้"
+          >
+            {siblingVersions.map((version) => (
+              <option key={version.submission_id} value={version.submission_id}>
+                v{version.version_number} — {STATUS_BADGE[version.status].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!isAdvisor && (
+        <>
+          <p>
+            ผู้ส่ง: <strong className="text-slate-800">{submission.submitter_name}</strong>
+          </p>
+          <p className="mt-1">โครงงาน: {submission.project_title_th}</p>
+          <p className="mt-1">
+            ส่งเมื่อ: {new Date(submission.submitted_at).toLocaleString('th-TH')}
+          </p>
+        </>
+      )}
+      {submission.student_note && (
+        <p className="mt-2 whitespace-pre-line rounded-md bg-slate-50 p-2">
+          {submission.student_note}
+        </p>
+      )}
+      <div className="mt-2 border-t border-slate-100 pt-2">
+        <p className="mb-1 font-semibold text-slate-700">
+          หน้าที่มีรอยขีดเขียน ({annotatedPageNumbers.length})
+        </p>
+        {annotatedPageNumbers.length === 0 ? (
+          <p>ยังไม่มีรอยขีดเขียนบนเอกสารฉบับนี้</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {annotatedPageNumbers.map((pageNum) => (
+              <button
+                key={pageNum}
+                type="button"
+                onClick={() => setCurrentPage(pageNum)}
+                className={`rounded-md px-2 py-1 font-semibold transition ${
+                  currentPage === pageNum
+                    ? 'bg-[#1e3a8a] text-white'
+                    : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                }`}
               >
-                {siblingVersions.map((v) => (
-                  <option key={v.submission_id} value={v.submission_id}>
-                    เวอร์ชัน v{v.version_number} ({STATUS_BADGE[v.status].label})
-                  </option>
-                ))}
-              </select>
-            )}
+                หน้า {pageNum}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-[calc(100vh-3rem)] flex-col bg-[#eaf0f8] text-slate-900">
+      <div className="relative mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 items-start gap-3 px-3 py-4 md:h-[calc(100vh_-_5rem)] md:min-h-0 md:grid-cols-[minmax(0,6fr)_minmax(280px,4fr)] md:grid-rows-[auto_minmax(0,1fr)] md:items-stretch md:gap-x-6 md:gap-y-2 md:px-7">
+        <div className="flex min-w-0 flex-col gap-2 md:contents">
+          <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 md:col-span-2 md:row-start-1 md:flex-nowrap">
+            <div className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-[520px]">
+              <Link
+                href="/reviews"
+                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 md:px-2 lg:px-2.5"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                <span className="md:hidden lg:inline">ย้อนกลับ</span>
+              </Link>
+
+              <div className="min-w-0 flex-1 border-l border-slate-200 pl-2.5">
+                <div className="flex items-center gap-1.5">
+                  <h1 className="truncate text-[13px] font-bold text-slate-900">
+                    {submission.chapter_title} (v{submission.version_number})
+                  </h1>
+                  {!isAdvisor && (
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold ${
+                        STATUS_BADGE[currentStatus].className
+                      }`}
+                    >
+                      {STATUS_BADGE[currentStatus].label}
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[10px] text-slate-500">
+                  ตรวจเอกสารรายบท / {submission.file_name}
+                </p>
+              </div>
+            </div>
 
             {submission.file_exists && (
-              <>
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="rounded p-1 text-slate-600 hover:bg-white disabled:opacity-35"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="min-w-[66px] text-center text-xs font-bold">
-                    {totalPages > 0 ? `${currentPage} / ${totalPages}` : '—'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="rounded p-1 text-slate-600 hover:bg-white disabled:opacity-35"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
+              <div className="flex shrink-0 items-center gap-0.5 border-l border-slate-200 pl-1.5">
+                {totalPages > 1 && (
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      title="หน้าก่อนหน้า"
+                      aria-label="หน้าก่อนหน้า"
+                      className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="min-w-7 text-center text-[10px] font-semibold text-slate-600">
+                      {currentPage}/{totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      title="หน้าถัดไป"
+                      aria-label="หน้าถัดไป"
+                      className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
 
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                <div className="flex items-center border-l border-slate-200 pl-0.5">
                   <button
                     type="button"
                     onClick={() =>
                       setZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(2))))
                     }
-                    className="rounded p-1 text-slate-600 hover:bg-white"
+                    title="ย่อเอกสาร"
+                    aria-label="ย่อเอกสาร"
+                    className="rounded p-1 text-slate-500 hover:bg-slate-100"
                   >
-                    <ZoomOut className="h-4 w-4" />
+                    <ZoomOut className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom(1.15)}
-                    className="min-w-[44px] text-center font-mono text-xs font-bold"
+                    onClick={() => setZoom(1)}
+                    title="พอดีกับความกว้าง"
+                    className="min-w-8 text-center font-mono text-[10px] font-bold"
                   >
                     {Math.round(zoom * 100)}%
                   </button>
@@ -760,43 +827,161 @@ export default function ChapterReviewWorkspace({
                     onClick={() =>
                       setZoom((z) => Math.min(2.2, Number((z + 0.2).toFixed(2))))
                     }
-                    className="rounded p-1 text-slate-600 hover:bg-white"
+                    title="ขยายเอกสาร"
+                    aria-label="ขยายเอกสาร"
+                    className="rounded p-1 text-slate-500 hover:bg-slate-100"
                   >
-                    <ZoomIn className="h-4 w-4" />
+                    <ZoomIn className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              </>
-            )}
 
-            {isAdvisor && submission.file_exists && (
-              <button
-                type="button"
-                onClick={handleSaveDraftClick}
-                disabled={isSavingDraft}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              </div>
+            )}
+          {isAdvisor && submission.file_exists && (
+            <div
+              role="toolbar"
+              aria-label="เครื่องมือขีดเขียน"
+              className="flex w-fit max-w-full flex-wrap items-center justify-start gap-1.5 bg-transparent p-0 md:shrink-0 md:flex-nowrap md:border-l md:border-slate-200 md:pl-2"
+            >
+              <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setTool((current) => (current === 'pen' ? null : 'pen'))}
+                  aria-pressed={tool === 'pen'}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
+                    tool === 'pen'
+                      ? 'bg-[#1e3a8a] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  <PenTool className="h-3.5 w-3.5" />
+                  <span>ปากกา</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTool((current) => (current === 'eraser' ? null : 'eraser'))
+                  }
+                  aria-pressed={tool === 'eraser'}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
+                    tool === 'eraser'
+                      ? 'bg-[#1e3a8a] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  <Eraser className="h-3.5 w-3.5" />
+                  <span>ยางลบ</span>
+                </button>
+              </div>
+
+              <div
+                role="group"
+                aria-label="สีปากกา"
+                className="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2"
               >
-                {isSavingDraft ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {hasUnsavedChanges
-                    ? `บันทึกรอยขีดเขียน (${dirtyPageNumbers.length} หน้า)*`
-                    : 'บันทึกรอยขีดเขียนแล้ว'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+                {PEN_COLORS.map((color) => (
+                  <button
+                    key={color.value}
+                    type="button"
+                    title={color.label}
+                    aria-label={color.label}
+                    aria-pressed={penColor === color.value}
+                    onClick={() => {
+                      setTool('pen');
+                      setPenColor(color.value);
+                    }}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-1 ${
+                      penColor === color.value ? 'bg-slate-100' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className={`h-3.5 w-3.5 rounded-full ${
+                        penColor === color.value ? 'ring-2 ring-slate-800 ring-offset-1' : ''
+                      }`}
+                      style={{ backgroundColor: color.value }}
+                    />
+                  </button>
+                ))}
+              </div>
 
-      {/* โครงสร้างหลัก 2 คอลัมน์: ซ้ายแสดง PDF + Canvas Overlay / ขวาแสดงแผงประเมินและข้อเสนอแนะ */}
-      <div className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-        {/* พื้นที่แสดง PDF.js + Canvas Overlay */}
-        <section className="relative flex flex-col items-center overflow-auto rounded-2xl border border-slate-200 bg-slate-200/70 px-4 pb-24 pt-5 lg:col-span-8 xl:col-span-9">
+              <div
+                role="group"
+                aria-label="ความหนาของเส้น"
+                className="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2"
+              >
+                {PEN_SIZES.map((size) => (
+                  <button
+                    key={size.px}
+                    type="button"
+                    onClick={() => {
+                      setTool('pen');
+                      setPenSizePx(size.px);
+                    }}
+                    title={`ความหนา${size.label}`}
+                    aria-label={`ความหนาของปากกา${size.label}`}
+                    aria-pressed={penSizePx === size.px}
+                    className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
+                      penSizePx === size.px
+                        ? 'bg-blue-50 text-blue-800'
+                        : 'text-slate-500 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-3.5 rounded-full bg-current"
+                      style={{ height: `${size.px}px` }}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <div
+                role="group"
+                aria-label="การจัดการรอยขีดเขียน"
+                className="flex shrink-0 items-center gap-0.5 border-l border-slate-200 pl-1.5"
+              >
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={currentUndoStack.length === 0}
+                  title="ย้อนกลับ (Ctrl+Z)"
+                  aria-label="ย้อนกลับ"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                >
+                  <Undo2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={currentRedoStack.length === 0}
+                  title="ทำซ้ำ (Ctrl+Y)"
+                  aria-label="ทำซ้ำ"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                >
+                  <Redo2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => currentStrokes.length > 0 && pushPageStrokes([])}
+                  disabled={currentStrokes.length === 0}
+                  title="ล้างรอยขีดเขียนหน้านี้"
+                  aria-label="ล้างรอยขีดเขียนหน้านี้"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 disabled:opacity-30"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+          </header>
+
+          {/* พื้นที่แสดง PDF.js + Canvas Overlay */}
+          <section
+            ref={pdfContainerRef}
+            className="relative flex min-h-0 flex-1 items-start justify-start overflow-auto rounded-lg px-1 md:col-start-1 md:row-start-2 md:min-h-0 md:max-h-[calc(100vh_-_8rem)]"
+          >
           {!submission.file_exists ? (
-            <div className="my-auto max-w-md rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-sm space-y-2">
+            <div className="my-auto max-w-md rounded-xl border border-amber-200 bg-white p-8 text-center shadow-sm space-y-2">
               <FileWarning className="mx-auto h-10 w-10 text-amber-600" />
               <h2 className="text-base font-bold text-slate-900">
                 ไม่พบไฟล์ PDF ต้นฉบับใน Private Storage
@@ -808,9 +993,9 @@ export default function ChapterReviewWorkspace({
               </p>
             </div>
           ) : (
-            <div className="relative inline-block overflow-hidden rounded-lg bg-white shadow-lg ring-1 ring-slate-200">
+            <div className="relative mx-auto inline-block w-max shrink-0 rounded-[2px] bg-white shadow-md ring-1 ring-slate-200">
               {isLoadingPdf && (
-                <div className="flex h-[560px] w-[420px] items-center justify-center gap-2 text-sm text-slate-500">
+                <div className="flex h-[min(70vh,420px)] w-[min(100%,420px)] items-center justify-center gap-2 text-xs text-slate-500">
                   <Loader2 className="h-5 w-5 animate-spin" />
                   <span>กำลังสตรีมและแสดงผลไฟล์ PDF...</span>
                 </div>
@@ -830,7 +1015,7 @@ export default function ChapterReviewWorkspace({
                     height: `${viewportSize.height}px`,
                   }}
                   className={`absolute left-0 top-0 ${
-                    isAdvisor
+                    isAdvisor && tool
                       ? `touch-none ${tool === 'pen' ? 'cursor-crosshair' : 'cursor-cell'}`
                       : 'pointer-events-none'
                   }`}
@@ -838,181 +1023,35 @@ export default function ChapterReviewWorkspace({
               )}
             </div>
           )}
-
-          {/* แถบเครื่องมือขีดเขียนลอยด้านล่าง (เฉพาะโหมด Advisor — UC-11) */}
-          {isAdvisor && submission.file_exists && (
-            <div className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 lg:left-[38%]">
-              <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur">
-                <div className="inline-flex rounded-full bg-slate-100 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setTool('pen')}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      tool === 'pen'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <PenTool className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">ปากกา</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTool('eraser')}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      tool === 'eraser'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Eraser className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">ยางลบ</span>
-                  </button>
-                </div>
-
-                <div className="h-5 w-px bg-slate-200" />
-
-                <div className="flex items-center gap-1.5">
-                  {PEN_COLORS.map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      title={c.label}
-                      onClick={() => {
-                        setTool('pen');
-                        setPenColor(c.value);
-                      }}
-                      className={`h-5 w-5 rounded-full transition-transform ${
-                        penColor === c.value && tool === 'pen'
-                          ? 'scale-115 ring-2 ring-slate-900 ring-offset-2'
-                          : 'opacity-80 hover:opacity-100'
-                      }`}
-                      style={{ backgroundColor: c.value }}
-                    />
-                  ))}
-                </div>
-
-                <div className="h-5 w-px bg-slate-200" />
-
-                <div className="flex items-center gap-1">
-                  {PEN_SIZES.map((s) => (
-                    <button
-                      key={s.px}
-                      type="button"
-                      title={s.label}
-                      onClick={() => {
-                        setTool('pen');
-                        setPenSizePx(s.px);
-                      }}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full ${
-                        penSizePx === s.px && tool === 'pen'
-                          ? 'bg-slate-200 text-slate-900'
-                          : 'text-slate-500 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className={`rounded-full bg-current ${s.dotClass}`} />
-                    </button>
-                  ))}
-                </div>
-
-                <div className="h-5 w-px bg-slate-200" />
-
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={handleUndo}
-                    disabled={currentUndoStack.length === 0}
-                    title="ย้อนกลับ (Ctrl+Z)"
-                    className="rounded-full p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
-                  >
-                    <Undo2 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRedo}
-                    disabled={currentRedoStack.length === 0}
-                    title="ทำซ้ำ (Ctrl+Y)"
-                    className="rounded-full p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
-                  >
-                    <Redo2 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => currentStrokes.length > 0 && pushPageStrokes([])}
-                    disabled={currentStrokes.length === 0}
-                    title="ล้างรอยขีดเขียนหน้านี้"
-                    className="rounded-full p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-30"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
+          </section>
+        </div>
 
         {/* แผงด้านขวา: ข้อมูลการส่ง + หน้าที่มีรอยขีดเขียน + ฟอร์มประเมินผล (Advisor) / ผลตรวจ (Student) */}
-        <aside className="space-y-4 lg:col-span-4 xl:col-span-3">
-          {/* ข้อมูลจากนักศึกษา */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2 text-xs">
-            <p className="font-bold text-slate-900">ข้อมูลการส่งตรวจ</p>
-            <p className="text-slate-600">
-              ผู้ส่ง: <strong className="text-slate-800">{submission.submitter_name}</strong>
-            </p>
-            <p className="text-slate-500">
-              ส่งเมื่อ: {new Date(submission.submitted_at).toLocaleString('th-TH')}
-            </p>
-            {submission.student_note && (
-              <div className="rounded-xl bg-slate-50 p-2.5 text-slate-700">
-                <p className="font-semibold text-slate-800">ข้อความจากนักศึกษา:</p>
-                <p className="mt-0.5">{submission.student_note}</p>
-              </div>
-            )}
-          </div>
-
-          {/* ปุ่มลัดกระโดดไปยังหน้าที่มีรอยขีดเขียน */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-            <p className="text-xs font-bold text-slate-900">
-              หน้าที่มีรอยขีดเขียน ({annotatedPageNumbers.length} หน้า)
-            </p>
-            {annotatedPageNumbers.length === 0 ? (
-              <p className="text-xs text-slate-500">ยังไม่มีรอยขีดเขียนบนเอกสารฉบับนี้</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {annotatedPageNumbers.map((pageNum) => (
-                  <button
-                    key={pageNum}
-                    type="button"
-                    onClick={() => setCurrentPage(pageNum)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                      currentPage === pageNum
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
-                    }`}
-                  >
-                    หน้า {pageNum}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
+        <aside
+          className={`flex flex-col gap-3.5 ${
+            isAdvisor && submission.file_exists ? 'md:pt-0' : 'md:pt-6'
+          }`}
+        >
           {/* แผงประเมินผลสำหรับอาจารย์ที่ปรึกษา (UC-10) */}
           {isAdvisor ? (
             <form
               onSubmit={handleEvaluateSubmit}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4"
+              className="order-1 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 md:min-h-[340px]"
             >
-              <div className="flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                <MessageSquareText className="h-4 w-4 text-slate-600" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  ประเมินผลการตรวจรายบท (UC-10)
-                </h2>
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    ประเมินผลการตรวจรายบท
+                  </h2>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    {submission.chapter_title} / ฉบับที่ {submission.version_number}
+                  </p>
+                </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  ข้อเสนอแนะภาพรวมถึงนักศึกษา
+                <label className="mb-2 block text-xs font-semibold text-slate-700">
+                  ข้อเสนอแนะถึงนักศึกษา
                 </label>
                 <textarea
                   value={advisorComment}
@@ -1020,73 +1059,104 @@ export default function ChapterReviewWorkspace({
                   rows={4}
                   maxLength={2000}
                   placeholder="พิมพ์ข้อเสนอแนะ จุดที่ต้องปรับปรุง หรือคำชมเชย..."
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs leading-relaxed"
+                  className="min-h-[96px] w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs leading-relaxed focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-700">
-                  เลือกผลการตรวจประเมิน *
+                  ผลการประเมิน *
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDecision('APPROVED')}
+                    aria-pressed={decision === 'APPROVED'}
+                    className={`flex min-h-10 min-w-0 items-center justify-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-1 ${
+                      decision === 'APPROVED'
+                        ? 'border-blue-700 bg-blue-50 text-blue-800'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                        decision === 'APPROVED' ? 'border-blue-700' : 'border-slate-400'
+                      }`}
+                    >
+                      {decision === 'APPROVED' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-700" />
+                      )}
+                    </span>
+                    <span>อนุมัติผ่าน</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDecision('REVISION_REQUIRED')}
+                    aria-pressed={decision === 'REVISION_REQUIRED'}
+                    className={`flex min-h-10 min-w-0 items-center justify-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-1 ${
+                      decision === 'REVISION_REQUIRED'
+                        ? 'border-rose-500 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                        decision === 'REVISION_REQUIRED'
+                          ? 'border-rose-500'
+                          : 'border-slate-400'
+                      }`}
+                    >
+                      {decision === 'REVISION_REQUIRED' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                      )}
+                    </span>
+                    <span>ให้แก้ไข</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[9px] text-slate-400">
+                  ระบบจะแจ้งผลตรวจให้นักศึกษาหลังบันทึก
                 </p>
 
                 <button
-                  type="button"
-                  onClick={() => setDecision('APPROVED')}
-                  className={`flex w-full items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition ${
-                    decision === 'APPROVED'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
+                  type="submit"
+                  disabled={isEvaluating || !decision}
+                  className="flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1e3a8a] py-2 text-xs font-semibold text-white hover:bg-[#172e6e] disabled:opacity-45"
                 >
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <div>
-                    <p>อนุมัติผ่าน (Approved)</p>
-                    <p className="text-[11px] font-normal text-slate-500">
-                      บทนี้ผ่านแล้ว นักศึกษาสามารถทำบทต่อไปได้
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDecision('REVISION_REQUIRED')}
-                  className={`flex w-full items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition ${
-                    decision === 'REVISION_REQUIRED'
-                      ? 'border-rose-600 bg-rose-50 text-rose-900 ring-1 ring-rose-600'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <XCircle className="h-4 w-4 text-rose-600" />
-                  <div>
-                    <p>ให้แก้ไขส่งใหม่ (Revision Required)</p>
-                    <p className="text-[11px] font-normal text-slate-500">
-                      ส่งกลับให้นักศึกษาปรับปรุงแล้วส่งเป็นเวอร์ชันถัดไป
-                    </p>
-                  </div>
+                  {isEvaluating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>บันทึกผลและแจ้งนักศึกษา</span>
                 </button>
               </div>
-
-              <button
-                type="submit"
-                disabled={isEvaluating || !decision}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-45"
-              >
-                {isEvaluating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                <span>บันทึกผลการตรวจและแจ้งเตือนนักศึกษา</span>
-              </button>
             </form>
           ) : (
             /* แผงแสดงผลการตรวจสำหรับนักศึกษา (UC-12 Read-Only) */
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-              <div className="flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                <MessageSquareText className="h-4 w-4 text-slate-600" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  ผลการตรวจจากอาจารย์ที่ปรึกษา (UC-12)
-                </h2>
+            <div className="order-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <MessageSquareText className="h-4 w-4 text-slate-600" />
+                  <h2 className="text-sm font-bold text-slate-900">
+                    ผลการตรวจจากอาจารย์ที่ปรึกษา (UC-12)
+                  </h2>
+                </div>
+                <details className="relative shrink-0">
+                  <summary
+                    className="list-none cursor-pointer rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                    aria-label="รายละเอียดการส่งและหน้าที่มีหมายเหตุ"
+                    title="รายละเอียดเพิ่มเติม"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </summary>
+                  {submissionDetails}
+                </details>
               </div>
 
               <div

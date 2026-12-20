@@ -17,7 +17,6 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import { formatCpeProjectCode } from '@/lib/project-code';
 
 export interface ChapterSubView {
   submission_id: string;
@@ -102,10 +101,7 @@ export default function ProjectChaptersClient({
     };
   });
 
-  const cpeCode = formatCpeProjectCode({
-    yearLabel: project.year_label,
-    programName: project.program_name,
-  });
+
 
   const openSubmitModal = (presetTitle?: string) => {
     setFeedback(null);
@@ -192,11 +188,6 @@ export default function ProjectChaptersClient({
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono font-bold text-[#1e3a8a]">{cpeCode}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-slate-600">{project.category_name}</span>
-              </div>
               <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
                 {project.title_th}
               </h1>

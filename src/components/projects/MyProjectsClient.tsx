@@ -16,7 +16,6 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import { formatCpeProjectCode } from '@/lib/project-code';
 import SimplePdfPreview from '@/components/projects/SimplePdfPreview';
 
 export interface MyProjectFileItem {
@@ -238,10 +237,6 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
       ) : (
         <div className="space-y-5">
           {initialProjects.map((p) => {
-            const cpeCode = formatCpeProjectCode({
-              yearLabel: p.year_label,
-              programName: p.program_name,
-            });
             const reportFiles = p.files
               .filter((f) => f.file_type === 'REPORT')
               .sort((a, b) => b.version_number - a.version_number);
@@ -254,7 +249,6 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                      <span className="font-mono text-blue-600">{cpeCode}</span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 ${
                           PROJECT_STATUS_BADGE[p.status].className
@@ -263,7 +257,7 @@ export default function MyProjectsClient({ initialProjects }: MyProjectsClientPr
                         {PROJECT_STATUS_BADGE[p.status].label}
                       </span>
                       <span className="text-slate-400">
-                        {p.category_name} • ที่ปรึกษา {p.advisor_name}
+                        ที่ปรึกษา {p.advisor_name}
                       </span>
                     </div>
                     <h2 className="text-base font-bold text-slate-900">{p.title_th}</h2>

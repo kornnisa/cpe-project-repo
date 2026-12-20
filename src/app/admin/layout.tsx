@@ -8,6 +8,8 @@ import { prisma } from '@/lib/prisma';
 import { getSessionStatus } from '@/lib/auth';
 import AdminSubNav from '@/components/admin/AdminSubNav';
 
+export const instant = false;
+
 export default async function AdminLayout({
   children,
 }: {
@@ -52,9 +54,24 @@ export default async function AdminLayout({
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
-      <AdminSubNav totalPending={pendingProjectCount + pendingRevisionCount} />
-      {children}
+    <div className="min-h-full">
+      <section className="ui-hero-band">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-indigo-600">
+            ADMIN CONSOLE
+          </p>
+          <h1 className="mt-1 text-xl font-bold text-slate-900">
+            ส่วนจัดการระบบผู้ดูแล
+          </h1>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-5 px-4 py-7 sm:px-6 md:grid-cols-12">
+        <aside className="md:sticky md:top-20 md:col-span-3">
+          <AdminSubNav totalPending={pendingProjectCount + pendingRevisionCount} />
+        </aside>
+        <main className="min-w-0 md:col-span-9">{children}</main>
+      </div>
     </div>
   );
 }
