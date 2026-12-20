@@ -1,12 +1,10 @@
 /**
- * หน้ารายละเอียดโครงงาน (UC-02 & UC-03) — สไตล์แถบหัว Tint + ฝัง PDF.js ด้านซ้าย
+ * หน้ารายละเอียดโครงงาน (UC-02 & UC-03) — คลังโครงงาน + ประวัติการแก้ไขรายบท
  */
 import Link from 'next/link';
-import { ArrowLeft, Download, Lock } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { buildThaiCitation, formatCpeProjectCode } from '@/lib/project-code';
-import CiteProjectButton from '@/components/projects/CiteProjectButton';
 import ProjectDetailWorkspace from '@/components/projects/ProjectDetailWorkspace';
 
 export const instant = false;
@@ -26,10 +24,20 @@ export default async function ProjectDetailPage({
         category: { select: { category_name: true } },
         academicYear: { select: { year_label: true } },
         program: { select: { program_id: true, program_name: true } },
-        members: true,
+        members: {
+          select: {
+            user_id: true,
+            member_id: true,
+            member_name: true,
+            student_code: true,
+          },
+        },
         keywords: { include: { keyword: true } },
         files: {
           orderBy: [{ version_number: 'desc' }, { uploaded_at: 'desc' }],
+        },
+        chapterSubmissions: {
+          orderBy: [{ chapter_title: 'asc' }, { version_number: 'desc' }],
         },
       },
     }),
@@ -47,7 +55,7 @@ export default async function ProjectDetailPage({
   if (!project || (project.status !== 'PUBLISHED' && !isRelatedUser)) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="ui-card p-8 space-y-4">
+        <div className="ui-card space-y-4 p-8">
           <h1 className="text-lg font-bold text-slate-900">
             ไม่พบข้อมูลโครงงานหรือโครงงานนี้ยังไม่เปิดเผยแพร่
           </h1>
@@ -58,20 +66,6 @@ export default async function ProjectDetailPage({
       </main>
     );
   }
-
-  const cpeCode = formatCpeProjectCode({
-    yearLabel: project.academicYear.year_label,
-    programName: project.program.program_name,
-    programId: project.program.program_id,
-  });
-
-  const citationText = buildThaiCitation({
-    members: project.members.map((m) => m.member_name),
-    yearLabel: project.academicYear.year_label,
-    titleTh: project.title_th,
-    programName: project.program.program_name,
-    cpeCode,
-  });
 
   const visibleFiles = project.files
     .filter(
@@ -85,20 +79,22 @@ export default async function ProjectDetailPage({
       file_name: f.file_name,
       file_size: f.file_size,
       version_number: f.version_number,
-      change_note: f.change_note,
       approval_status: f.approval_status,
       is_latest: f.is_latest,
       uploaded_at: f.uploaded_at.toISOString(),
     }));
 
-  const latestReport =
-    visibleFiles.find((f) => f.file_type === 'REPORT' && f.is_latest) ??
-    visibleFiles.find((f) => f.file_type === 'REPORT') ??
-    null;
+  const chapterHistory = project.chapterSubmissions.map((s) => ({
+    submission_id: s.submission_id,
+    chapter_title: s.chapter_title,
+    version_number: s.version_number,
+    file_name: s.file_name,
+    status: s.status,
+    submitted_at: s.submitted_at.toISOString(),
+  }));
 
   return (
     <div>
-      {/* แถบหัวสีคราม-ลาเวนเดอร์อ่อน (สไตล์ image_af8deb.png) */}
       <section className="ui-hero-band">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           <Link
@@ -109,50 +105,11 @@ export default async function ProjectDetailPage({
             <span>คลังโครงงานทั้งหมด</span>
           </Link>
 
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono font-bold text-[#1e3a8a]">{cpeCode}</span>
-                <span className="text-slate-300">•</span>
-                <span className="rounded-md bg-white/80 px-2 py-0.5 font-semibold text-indigo-700">
-                  {project.category.category_name}
-                </span>
-                {project.status !== 'PUBLISHED' && (
-                  <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
-                    {project.status}
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
-                {project.title_th}
-              </h1>
-              <p className="text-sm text-slate-500">{project.title_en}</p>
-            </div>
-
-            {/* ปุ่มหลักฝั่งขวา */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {latestReport &&
-                (user ? (
-                  <a
-                    href={`/api/projects/files/${latestReport.file_id}?mode=download`}
-                    className="ui-btn-primary"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>ดาวน์โหลดเล่ม PDF</span>
-                  </a>
-                ) : (
-                  <Link
-                    href={`/login?next=/projects/${project.project_id}`}
-                    className="ui-btn-primary"
-                  >
-                    <Lock className="h-4 w-4" />
-                    <span>เข้าสู่ระบบเพื่อดาวน์โหลด</span>
-                  </Link>
-                ))}
-
-              <CiteProjectButton citationText={citationText} cpeCode={cpeCode} />
-            </div>
+          <div className="min-w-0 space-y-2">
+            <h1 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
+              {project.title_th}
+            </h1>
+            <p className="text-sm text-slate-500">{project.title_en}</p>
           </div>
         </div>
       </section>
@@ -160,15 +117,16 @@ export default async function ProjectDetailPage({
       <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
         <ProjectDetailWorkspace
           projectId={project.project_id}
+          titleTh={project.title_th}
           yearLabel={project.academicYear.year_label}
-          programName={project.program.program_name}
-          categoryName={project.category.category_name}
           advisorName={project.advisor.full_name}
+          approvedAt={project.approved_at ? project.approved_at.toISOString() : null}
           members={project.members}
           keywords={project.keywords.map((k) => k.keyword.keyword_name)}
           abstractText={project.abstract}
           isLoggedIn={Boolean(user)}
           files={visibleFiles}
+          chapterSubmissions={chapterHistory}
         />
       </main>
     </div>

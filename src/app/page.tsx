@@ -1,5 +1,5 @@
 /**
- * หน้าหลักของระบบ (รวมหน้าแรกและคลังโครงงานเป็นหน้าเดียวกัน)
+ * หน้าคลังโครงงานหลัก (/) — อ้างอิง Figma หน้า 1–2
  */
 import { prisma } from '@/lib/prisma';
 import ProjectCatalogClient from '@/components/projects/ProjectCatalogClient';
@@ -11,14 +11,13 @@ export default async function HomeRepositoryPage({
 }: {
   searchParams: Promise<{
     q?: string;
-    year?: string;
     category?: string;
     program?: string;
   }>;
 }) {
   const params = await searchParams;
 
-  const [projects, years, categories, programs] = await Promise.all([
+  const [projects, categories, programs] = await Promise.all([
     prisma.project.findMany({
       where: { status: 'PUBLISHED' },
       include: {
@@ -37,13 +36,20 @@ export default async function HomeRepositoryPage({
       },
       orderBy: [{ approved_at: 'desc' }, { project_id: 'desc' }],
     }),
-    prisma.academicYear.findMany({ orderBy: { year_label: 'desc' } }),
     prisma.category.findMany({
       where: { is_active: true },
-      orderBy: { category_name: 'asc' },
+      orderBy: { category_id: 'asc' },
     }),
     prisma.program.findMany({
-      where: { is_active: true },
+      where: {
+        is_active: true,
+        program_name: {
+          notIn: [
+            'ปริญญาตรี 4 ปี (ภาคสมบท)',
+            'ปริญญาตรี 4 ปี (ภาคสมทบ)',
+          ],
+        },
+      },
       orderBy: { program_id: 'asc' },
     }),
   ]);
@@ -72,38 +78,12 @@ export default async function HomeRepositoryPage({
     };
   });
 
-  // นับจำนวนโครงงานที่เผยแพร่ในแต่ละตัวกรอง + คำสำคัญยอดนิยม
-  const kwCount = new Map<string, number>();
-  for (const p of serialized) {
-    for (const kw of p.keywords) {
-      kwCount.set(kw, (kwCount.get(kw) ?? 0) + 1);
-    }
-  }
-  const popularKeywords = Array.from(kwCount.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([kw]) => kw);
-
   return (
     <ProjectCatalogClient
       initialProjects={serialized}
-      years={years.map((y) => ({
-        id: y.year_id,
-        label: y.year_label,
-        count: serialized.filter((p) => p.year_id === y.year_id).length,
-      }))}
-      categories={categories.map((c) => ({
-        id: c.category_id,
-        label: c.category_name,
-        count: serialized.filter((p) => p.category_id === c.category_id).length,
-      }))}
-      programs={programs.map((p) => ({
-        id: p.program_id,
-        label: p.program_name,
-        count: serialized.filter((pr) => pr.program_id === p.program_id).length,
-      }))}
-      popularKeywords={popularKeywords}
+      categories={categories.map((c) => ({ id: c.category_id, label: c.category_name }))}
+      programs={programs.map((p) => ({ id: p.program_id, label: p.program_name }))}
       initialQuery={params.q?.trim() || ''}
-      initialYear={params.year || ''}
       initialCategory={params.category || ''}
       initialProgram={params.program || ''}
     />

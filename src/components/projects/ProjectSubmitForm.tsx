@@ -87,6 +87,9 @@ export default function ProjectSubmitForm({
   const [titleEn, setTitleEn] = useState('');
   const [abstractText, setAbstractText] = useState('');
   const [advisorId, setAdvisorId] = useState(advisors[0]?.id ?? '');
+  const [advisorOptions, setAdvisorOptions] = useState<MasterOption[]>(advisors);
+  const [newAdvisorName, setNewAdvisorName] = useState('');
+  const [isAddingAdvisor, setIsAddingAdvisor] = useState(false);
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [yearId, setYearId] = useState(academicYears[0]?.id ?? '');
   const [programId, setProgramId] = useState(programs[0]?.id ?? '');
@@ -145,6 +148,42 @@ export default function ProjectSubmitForm({
       `เชื่อมข้อมูลจากโครงงานเดิม (${draft.project_id}) • มีประวัติส่งตรวจ ${draft.reviewSummary.totalChapters} บท`
     );
     setDraftsModalOpen(false);
+  };
+
+  const handleAddAdvisor = async () => {
+    const fullName = newAdvisorName.trim();
+    if (!fullName) {
+      setFeedback({ type: 'error', text: 'กรุณาระบุชื่ออาจารย์ที่ปรึกษาที่ต้องการเพิ่ม' });
+      return;
+    }
+
+    setIsAddingAdvisor(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch('/api/advisors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: fullName }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'เพิ่มรายชื่ออาจารย์ที่ปรึกษาไม่สำเร็จ');
+
+      const option = data.advisor as MasterOption;
+      setAdvisorOptions((prev) =>
+        prev.some((a) => a.id === option.id) ? prev : [...prev, option]
+      );
+      setAdvisorId(option.id);
+      setNewAdvisorName('');
+      setFeedback({ type: 'success', text: data.message });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'เพิ่มรายชื่ออาจารย์ที่ปรึกษาไม่สำเร็จ',
+      });
+    } finally {
+      setIsAddingAdvisor(false);
+    }
   };
 
   const addMemberRow = () => {
@@ -299,17 +338,17 @@ export default function ProjectSubmitForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-4">
       {/* หัวหน้าจอชัดเจน เป็นสัดส่วน */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-5">
+      <div className="ui-hero-band -mx-4 -mt-8 mb-5 flex flex-wrap items-end justify-between gap-4 px-4 py-6 sm:-mx-6 sm:px-6">
         <div className="space-y-1">
-          <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+          <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-indigo-600">
             {isAdmin ? 'นำเข้าเผยแพร่ทันที' : 'ส่งตรวจสอบก่อนขึ้นคลัง'}
           </span>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
             {isAdmin ? 'นำเข้าโครงงานขึ้นคลัง' : 'ส่งโครงงานฉบับสมบูรณ์ขึ้นคลัง'}
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             กรอกข้อมูลโครงงานและแนบเอกสารครบทั้ง 3 ประเภท
           </p>
         </div>
@@ -360,47 +399,48 @@ export default function ProjectSubmitForm({
       )}
 
       {/* ส่วนที่ 1: ข้อมูลโครงงาน */}
-      <section className="ui-card p-6 sm:p-7 space-y-5">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 font-mono text-xs font-bold text-blue-700">
-            1
-          </span>
-          <h2 className="text-base font-bold text-slate-900">ข้อมูลรายละเอียดโครงงาน</h2>
+      <section className="ui-card space-y-4 p-5 sm:p-6">
+        <div className="border-b border-slate-100 pb-3">
+          <h2 className="inline-flex rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-bold text-[#1e3a8a]">
+            ข้อมูลรายละเอียดโครงงาน
+          </h2>
         </div>
 
         <div className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              ชื่อโครงงาน (ภาษาไทย) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={titleTh}
-              onChange={(e) => setTitleTh(e.target.value)}
-              required
-              maxLength={255}
-              placeholder="ระบุชื่อโครงงานภาษาไทย"
-              className="ui-input"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                ชื่อโครงงาน (ภาษาไทย) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={titleTh}
+                onChange={(e) => setTitleTh(e.target.value)}
+                required
+                maxLength={255}
+                placeholder="ระบุชื่อโครงงานภาษาไทย"
+                className="ui-input h-9"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                ชื่อโครงงาน (ภาษาอังกฤษ) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={titleEn}
+                onChange={(e) => setTitleEn(e.target.value)}
+                required
+                maxLength={255}
+                placeholder="Project Title in English"
+                className="ui-input h-9"
+              />
+            </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              ชื่อโครงงาน (ภาษาอังกฤษ) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={titleEn}
-              onChange={(e) => setTitleEn(e.target.value)}
-              required
-              maxLength={255}
-              placeholder="Project Title in English"
-              className="ui-input"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
               บทคัดย่อ (Abstract) <span className="text-rose-500">*</span>
             </label>
             <textarea
@@ -415,8 +455,8 @@ export default function ProjectSubmitForm({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
                 อาจารย์ที่ปรึกษาหลัก <span className="text-rose-500">*</span>
               </label>
               <select
@@ -425,7 +465,7 @@ export default function ProjectSubmitForm({
                 required
                 className="ui-input"
               >
-                {advisors.map((a) => (
+                {advisorOptions.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.label}
                   </option>
@@ -434,7 +474,7 @@ export default function ProjectSubmitForm({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
                 หมวดหมู่โครงงาน <span className="text-rose-500">*</span>
               </label>
               <select
@@ -452,25 +492,7 @@ export default function ProjectSubmitForm({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                ปีการศึกษา <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={yearId}
-                onChange={(e) => setYearId(e.target.value)}
-                required
-                className="ui-input"
-              >
-                {academicYears.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    พ.ศ. {y.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
                 หลักสูตร / ภาคเรียน <span className="text-rose-500">*</span>
               </label>
               <select
@@ -486,20 +508,75 @@ export default function ProjectSubmitForm({
                 ))}
               </select>
             </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                ปีการศึกษา <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={yearId}
+                onChange={(e) => setYearId(e.target.value)}
+                required
+                className="ui-input h-9"
+              >
+                {academicYears.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    พ.ศ. {y.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[220px] flex-1">
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  เพิ่มอาจารย์ที่ปรึกษาใหม่
+                </label>
+                <input
+                  type="text"
+                  value={newAdvisorName}
+                  onChange={(e) => setNewAdvisorName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleAddAdvisor();
+                    }
+                  }}
+                  maxLength={100}
+                  placeholder="ระบุตำแหน่งและชื่อ-นามสกุล เช่น ผศ.ดร.สมชาย ใจดี"
+                  className="ui-input"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleAddAdvisor()}
+                disabled={isAddingAdvisor || !newAdvisorName.trim()}
+                className="ui-btn-primary h-9 shrink-0 rounded-lg px-3 text-xs"
+              >
+                {isAddingAdvisor ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                <span>เพิ่มอาจารย์ที่ปรึกษา</span>
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-400">
+              รายชื่อใหม่จะถูกบันทึกในระบบทันที และถูกเลือกเป็นอาจารย์ที่ปรึกษาหลักโดยอัตโนมัติ
+            </p>
           </div>
         </div>
       </section>
 
       {/* ส่วนที่ 2: สมาชิกและคำสำคัญ */}
-      <section className="ui-card p-6 sm:p-7 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <section className="ui-card space-y-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 font-mono text-xs font-bold text-blue-700">
-              2
-            </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                คณะผู้จัดทำ ({members.length}/5 คน) และคำสำคัญ
+              <h2 className="inline-flex rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-bold text-[#1e3a8a]">
+                สมาชิกโครงงาน ({members.length}/5 คน) และคำสำคัญ
               </h2>
             </div>
           </div>
@@ -530,7 +607,7 @@ export default function ProjectSubmitForm({
                   onChange={(e) => handleSelectStudent(idx, e.target.value)}
                   className="ui-input"
                 >
-                  <option value="">-- พิมพ์ชื่อเอง / รุ่นพี่ --</option>
+                  <option value="">-- ระบุชื่อเอง --</option>
                   {students.map((s) => (
                     <option key={s.user_id} value={s.user_id}>
                       {s.student_code ? `${s.student_code} — ` : ''}
@@ -598,7 +675,7 @@ export default function ProjectSubmitForm({
                   addKeyword(keywordInput);
                 }
               }}
-              placeholder="พิมพ์คำสำคัญแล้วกด Enter เช่น Next.js, AI, IoT..."
+              placeholder="คำสำคัญ เช่น Next.js, AI, IoT..."
               className="ui-input flex-1"
             />
             <button
@@ -649,13 +726,10 @@ export default function ProjectSubmitForm({
       </section>
 
       {/* ส่วนที่ 3: แนบเอกสาร 3 ประเภท */}
-      <section className="ui-card p-6 sm:p-7 space-y-5">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 font-mono text-xs font-bold text-blue-700">
-            3
-          </span>
+      <section className="ui-card space-y-4 p-5 sm:p-6">
+        <div className="border-b border-slate-100 pb-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="inline-flex rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-bold text-[#1e3a8a]">
               แนบเอกสารฉบับสมบูรณ์ครบ 3 ประเภท
             </h2>
           </div>
@@ -808,9 +882,6 @@ export default function ProjectSubmitForm({
                     <p className="text-sm font-bold text-slate-900">{d.title_th}</p>
                     <p className="mt-0.5 text-xs text-slate-500">{d.title_en}</p>
                     <div className="mt-2.5 flex flex-wrap gap-2 text-xs font-medium">
-                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-emerald-700">
-                        ผ่านแล้ว {d.reviewSummary.approvedChapters} บท
-                      </span>
                       <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-700">
                         ค้างตรวจ/แก้ไข{' '}
                         {d.reviewSummary.pendingChapters + d.reviewSummary.revisionChapters} บท

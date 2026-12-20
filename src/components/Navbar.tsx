@@ -5,17 +5,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ChevronDown,
-  Cpu,
   KeyRound,
   LogIn,
   LogOut,
   Menu,
-  Search,
   X,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
 import NotificationBell from '@/components/NotificationBell';
-import CommandSearchModal from '@/components/CommandSearchModal';
 
 interface NavbarProps {
   user: SessionUser | null;
@@ -37,30 +34,21 @@ function getInitials(fullName: string): string {
 export default function Navbar({ user }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const isChapterReviewDetail =
+    pathname.startsWith('/reviews/') && !pathname.startsWith('/reviews/project/');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      }
-    };
     const onClickOutside = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onClickOutside);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
   const handleLogout = async () => {
@@ -76,7 +64,6 @@ export default function Navbar({ user }: NavbarProps) {
     }
   };
 
-  // เมนูกระชับตามสิทธิ์จริง ไม่มี "หน้าแรก" ซ้ำกับ "คลังโครงงาน"
   const navItems: Array<{ href: string; label: string; match: (p: string) => boolean }> = [
     {
       href: '/',
@@ -125,174 +112,200 @@ export default function Navbar({ user }: NavbarProps) {
     );
   }
 
-  return (
-    <>
-      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          {/* ซ้าย: โลโก้สาขา CPE โทน Deep Navy */}
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1e3a8a] text-white shadow-xs">
-              <Cpu className="h-5 w-5" />
-            </div>
-            <div className="leading-tight">
-              <span className="block text-sm font-bold tracking-tight text-slate-900">
-                CPE Project Hub
-              </span>
-              <span className="hidden text-[11px] text-slate-500 sm:block">
-                วิศวกรรมคอมพิวเตอร์
-              </span>
-            </div>
-          </Link>
+  if (pathname === '/login') return null;
 
-          {/* กลาง: เมนูนำทางแบบมีเส้นขีดใต้ Active (สะอาดตาแบบภาพตัวอย่าง) */}
-          <nav className="hidden h-full items-center gap-1 lg:flex">
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+      <div
+        className={`mx-auto flex ${
+          isChapterReviewDetail ? 'h-12' : 'h-16'
+        } max-w-6xl items-center justify-between gap-4 px-4 sm:px-6`}
+      >
+        {/* ซ้าย: โลโก้กล่อง CPE ตาม Figma */}
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
+          <div
+            className={`flex items-center justify-center rounded-lg bg-[#1e3a8a] font-mono font-bold text-white shadow-xs ${
+              isChapterReviewDetail ? 'h-7 w-7 text-[9px]' : 'h-9 w-9 text-xs'
+            }`}
+          >
+            CPE
+          </div>
+          <div className="leading-tight">
+            <span
+              className={`block font-bold tracking-tight text-slate-900 ${
+                isChapterReviewDetail ? 'text-[10px]' : 'text-sm'
+              }`}
+            >
+              CPE Project Hub
+            </span>
+            <span
+              className={`hidden text-slate-500 sm:block ${
+                isChapterReviewDetail ? 'text-[8px]' : 'text-[11px]'
+              }`}
+            >
+              วิศวกรรมคอมพิวเตอร์
+            </span>
+          </div>
+        </Link>
+
+        {/* กลาง: เมนูนำทางแบบมีเส้นขีดใต้ Active */}
+        <nav className="hidden h-full items-center gap-1 md:flex">
+          {navItems.map((item) => {
+            const active = item.match(pathname);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative flex h-full items-center transition-colors ${
+                  isChapterReviewDetail
+                    ? 'px-3 text-[10px]'
+                    : 'px-3.5 text-sm'
+                } ${
+                  active
+                    ? 'font-bold text-[#1e3a8a]'
+                    : 'font-medium text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <span>{item.label}</span>
+                {active && (
+                  <span className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-full bg-[#1e3a8a]" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* ขวา: กระดิ่งแจ้งเตือน + บัญชีผู้ใช้ Pill Dropdown (หรือปุ่มเข้าสู่ระบบ) */}
+        <div className="flex items-center gap-2.5">
+          {!user ? (
+            <Link
+              href="/login"
+              className={`inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] font-semibold text-white shadow-xs transition hover:bg-[#172e6e] ${
+                isChapterReviewDetail ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
+              }`}
+            >
+              <LogIn className="h-4 w-4" />
+              <span>เข้าสู่ระบบ</span>
+            </Link>
+          ) : (
+            <>
+              <NotificationBell userId={user.user_id} role={user.role} />
+
+              <div ref={profileRef} className="relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  className={`flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white pl-1.5 transition hover:border-indigo-300 hover:bg-slate-50 ${
+                    isChapterReviewDetail ? 'h-8 pr-2.5' : 'h-10 pr-3'
+                  }`}
+                >
+                  <span
+                    className={`flex items-center justify-center rounded-full bg-indigo-100 font-bold text-[#1e3a8a] ${
+                      isChapterReviewDetail ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-xs'
+                    }`}
+                  >
+                    {getInitials(user.full_name)}
+                  </span>
+                  <div className="text-left leading-tight">
+                    <p
+                      className={`max-w-[130px] truncate font-bold text-slate-900 ${
+                        isChapterReviewDetail ? 'text-[9px]' : 'text-xs'
+                      }`}
+                    >
+                      {user.full_name}
+                    </p>
+                    <p
+                      className={`text-slate-500 ${
+                        isChapterReviewDetail ? 'text-[8px]' : 'text-[10px]'
+                      }`}
+                    >
+                      {ROLE_LABEL[user.role]}
+                    </p>
+                  </div>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    <Link
+                      href="/account"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-slate-400" />
+                      <span>ข้อมูลบัญชี / เปลี่ยนรหัสผ่าน</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>ออกจากระบบ</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className={`inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 md:hidden ${
+              isChapterReviewDetail ? 'h-8 w-8' : 'h-9 w-9'
+            }`}
+            aria-label="เปิดเมนู"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* เมนูมือถือ */}
+      {mobileMenuOpen && (
+        <div className="border-t border-slate-100 bg-white px-4 py-3 md:hidden">
+          <div className="mx-auto flex max-w-6xl flex-col gap-1">
             {navItems.map((item) => {
               const active = item.match(pathname);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative flex h-full items-center px-3.5 text-sm transition-colors ${
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`rounded-xl px-3.5 py-2.5 text-sm ${
                     active
-                      ? 'font-bold text-[#1e3a8a]'
-                      : 'font-medium text-slate-600 hover:text-slate-900'
+                      ? 'bg-indigo-50 font-bold text-[#1e3a8a]'
+                      : 'font-medium text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <span>{item.label}</span>
-                  {active && (
-                    <span className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-full bg-[#1e3a8a]" />
-                  )}
+                  {item.label}
                 </Link>
               );
             })}
-          </nav>
 
-          {/* ขวา: ปุ่มค้นหาด่วน + แจ้งเตือน + บัญชีผู้ใช้แบบ Dropdown เดียว */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              title="ค้นหาด่วน (Ctrl+K)"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-[#1e3a8a]"
-            >
-              <Search className="h-4 w-4" />
-            </button>
-
-            {!user ? (
-              <Link
-                href="/login"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1e3a8a] px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-[#172e6e]"
-              >
-                <LogIn className="h-4 w-4" />
-                <span>เข้าสู่ระบบ</span>
-              </Link>
-            ) : (
-              <>
-                <NotificationBell userId={user.user_id} role={user.role} />
-
-                {/* ปุ่มบัญชีผู้ใช้ Dropdown (รวมตั้งค่าบัญชี + ออกจากระบบในจุดเดียว) */}
-                <div ref={profileRef} className="relative hidden sm:block">
-                  <button
-                    type="button"
-                    onClick={() => setProfileMenuOpen((v) => !v)}
-                    className="flex h-10 items-center gap-2.5 rounded-full border border-slate-200/90 bg-white pl-1.5 pr-3 transition hover:border-indigo-300 hover:bg-slate-50"
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-[#1e3a8a]">
-                      {getInitials(user.full_name)}
-                    </span>
-                    <div className="text-left leading-tight">
-                      <p className="max-w-[115px] truncate text-xs font-bold text-slate-900">
-                        {user.full_name}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        {ROLE_LABEL[user.role]}
-                      </p>
-                    </div>
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                  </button>
-
-                  {profileMenuOpen && (
-                    <div className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                      <Link
-                        href="/account"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <KeyRound className="h-3.5 w-3.5 text-slate-400" />
-                        <span>ข้อมูลบัญชี / เปลี่ยนรหัสผ่าน</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        disabled={isLoggingOut}
-                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        <span>ออกจากระบบ</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
+            {user && (
+              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  {user.full_name} ({ROLE_LABEL[user.role]})
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
+                >
+                  ออกจากระบบ
+                </button>
+              </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 lg:hidden"
-              aria-label="เปิดเมนู"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
           </div>
         </div>
-
-        {/* เมนูมือถือ */}
-        {mobileMenuOpen && (
-          <div className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
-            <div className="mx-auto flex max-w-6xl flex-col gap-1">
-              {navItems.map((item) => {
-                const active = item.match(pathname);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`rounded-xl px-3.5 py-2.5 text-sm ${
-                      active
-                        ? 'bg-indigo-50 font-bold text-[#1e3a8a]'
-                        : 'font-medium text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-
-              {user && (
-                <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <Link
-                    href="/account"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="text-xs font-semibold text-slate-700"
-                  >
-                    {user.full_name} ({ROLE_LABEL[user.role]})
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
-                  >
-                    ออกจากระบบ
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
-
-      <CommandSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </>
+      )}
+    </header>
   );
 }

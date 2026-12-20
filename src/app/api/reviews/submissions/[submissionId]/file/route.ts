@@ -1,23 +1,18 @@
 /**
- * API สตรีมไฟล์ PDF รายบทจาก Private Local Directory (UC-10 & UC-12)
- * ควบคุมสิทธิ์เข้มงวดฝั่งเซิร์ฟเวอร์ (NFR-03):
- * - อนุญาตเฉพาะอาจารย์ที่ปรึกษาหลักของโครงงานนั้น หรือนักศึกษาสมาชิก/ผู้สร้างโครงงานเท่านั้น
- * - บุคคลอื่น (Guest, Admin, อาจารย์ท่านอื่น, นักศึกษากลุ่มอื่น) ถูกปฏิเสธ HTTP 401/403 ทันที
+ * API สตรีมไฟล์ PDF รายบทจาก Private Local Directory
+ * - หากโครงงานอยู่ในสถานะ PUBLISHED: อนุญาตเปิดดูตัวอย่าง (Inline Preview) ในแท็บประวัติการแก้ไขได้
+ * - หากโครงงานยังไม่เผยแพร่ (DRAFT / PENDING / REVISION_REQUIRED):
+ *   จำกัดสิทธิ์เข้มงวดเฉพาะอาจารย์ที่ปรึกษาหลักและนักศึกษาเจ้าของโครงงานเท่านั้น
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { checkApiRole } from '@/lib/auth';
+import { getSessionStatus } from '@/lib/auth';
 import { readPrivateFile } from '@/lib/storage';
 
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ submissionId: string }> }
 ) {
-  const auth = await checkApiRole(['STUDENT', 'ADVISOR']);
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   try {
     const { submissionId } = await context.params;
 
@@ -26,6 +21,7 @@ export async function GET(
       include: {
         project: {
           select: {
+            status: true,
             advisor_id: true,
             created_by: true,
             members: { select: { user_id: true } },
@@ -41,20 +37,36 @@ export async function GET(
       );
     }
 
-    const isAssignedAdvisor =
-      auth.user.role === 'ADVISOR' &&
-      submission.project.advisor_id === auth.user.user_id;
+    const isPublishedProject = submission.project.status === 'PUBLISHED';
 
-    const isProjectStudent =
-      auth.user.role === 'STUDENT' &&
-      (submission.project.created_by === auth.user.user_id ||
-        submission.project.members.some((m) => m.user_id === auth.user.user_id));
+    if (!isPublishedProject) {
+      const { user, expired } = await getSessionStatus();
+      if (!user) {
+        return NextResponse.json(
+          {
+            error: expired
+              ? 'เซสชันการใช้งานของท่านหมดอายุแล้ว (ครบ 24 ชั่วโมง)'
+              : 'กรุณาเข้าสู่ระบบก่อนเข้าถึงเอกสารร่าง',
+          },
+          { status: 401 }
+        );
+      }
 
-    if (!isAssignedAdvisor && !isProjectStudent) {
-      return NextResponse.json(
-        { error: 'ท่านไม่มีสิทธิ์เข้าถึงไฟล์เอกสารส่งตรวจรายบทของโครงงานนี้' },
-        { status: 403 }
-      );
+      const isAssignedAdvisor =
+        user.role === 'ADVISOR' &&
+        submission.project.advisor_id === user.user_id;
+
+      const isProjectStudent =
+        user.role === 'STUDENT' &&
+        (submission.project.created_by === user.user_id ||
+          submission.project.members.some((m) => m.user_id === user.user_id));
+
+      if (!isAssignedAdvisor && !isProjectStudent) {
+        return NextResponse.json(
+          { error: 'ท่านไม่มีสิทธิ์เข้าถึงไฟล์เอกสารส่งตรวจรายบทของโครงงานนี้' },
+          { status: 403 }
+        );
+      }
     }
 
     const fileBuffer = await readPrivateFile(submission.file_path);

@@ -1,8 +1,13 @@
 /**
- * สคริปต์เติมข้อมูลตั้งต้น (Database Seeding)
- * รันซ้ำได้อย่างปลอดภัย (Idempotent ด้วย upsert) ไม่ทำให้ข้อมูลซ้ำซ้อน
+ * สคริปต์เติมข้อมูลตั้งต้น (Database Seeding) — อัปเดตหมวดหมู่ 3 กลุ่มตาม Figma
  */
-import { PrismaClient, UserRole, UserStatus, ProjectStatus, SubmissionStatus } from '@prisma/client';
+import {
+  PrismaClient,
+  UserRole,
+  UserStatus,
+  ProjectStatus,
+  SubmissionStatus,
+} from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -10,7 +15,7 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 เริ่มต้นการเติมข้อมูลตั้งต้น (Seeding)...');
 
-  // 1. ข้อมูลหลักสูตร / ภาคเรียน 3 แบบของภาควิชาวิศวกรรมคอมพิวเตอร์
+  // 1. หลักสูตร / ภาคเรียน 3 แบบ
   const programs = [
     { program_id: 'PRG01', program_name: 'ปริญญาตรี 4 ปี (ภาคปกติ)', is_active: true },
     { program_id: 'PRG02', program_name: 'ปริญญาตรี 2 ปี ต่อเนื่อง (ภาคปกติ)', is_active: true },
@@ -25,12 +30,23 @@ async function main() {
     });
   }
 
-  // 2. ข้อมูลหมวดหมู่โครงงาน
+  // 2. หมวดหมู่โครงงาน 3 กลุ่มหลักของสาขาวิศวกรรมคอมพิวเตอร์ (ตาม Figma หน้า 1 & 38)
   const categories = [
-    { category_id: 'CAT01', category_name: 'Web & Mobile Application', is_active: true },
-    { category_id: 'CAT02', category_name: 'AI & Data Science', is_active: true },
-    { category_id: 'CAT03', category_name: 'IoT & Embedded Systems', is_active: true },
-    { category_id: 'CAT04', category_name: 'Network & Cybersecurity', is_active: true },
+    {
+      category_id: 'CAT01',
+      category_name: 'กลุ่มฮาร์ดแวร์และสถาปัตยกรรมคอมพิวเตอร์',
+      is_active: true,
+    },
+    {
+      category_id: 'CAT02',
+      category_name: 'กลุ่มการพัฒนาซอฟต์แวร์',
+      is_active: true,
+    },
+    {
+      category_id: 'CAT03',
+      category_name: 'กลุ่มระบบเครือข่าย',
+      is_active: true,
+    },
   ];
 
   for (const c of categories) {
@@ -41,7 +57,13 @@ async function main() {
     });
   }
 
-    // 3. ข้อมูลปีการศึกษา (พ.ศ. 4 หลัก)
+  // ปิดใช้งานหมวดหมู่เก่า CAT04 (หากเคย Seed ไว้ก่อนหน้า) เพื่อไม่ให้ซ้ำซ้อนบนหน้าคลัง
+  await prisma.category.updateMany({
+    where: { category_id: 'CAT04' },
+    data: { is_active: false },
+  });
+
+  // 3. ปีการศึกษา
   const years = [
     { year_id: 'YR01', year_label: '2567' },
     { year_id: 'YR02', year_label: '2568' },
@@ -56,7 +78,7 @@ async function main() {
     });
   }
 
-  // 4. ข้อมูลคลังคำสำคัญตัวอย่าง
+  // 4. คำสำคัญตัวอย่าง
   const keywords = [
     { keyword_id: 'KW01', keyword_name: 'Next.js' },
     { keyword_id: 'KW02', keyword_name: 'MySQL' },
@@ -73,11 +95,12 @@ async function main() {
     });
   }
 
-  // 5. บัญชีผู้ใช้งานทดสอบครบทั้ง 3 บทบาท (เข้ารหัสด้วย bcrypt 10 rounds)
+  // 5. บัญชีทดสอบ 3 บทบาท
   const adminHash = await bcrypt.hash('Admin@1234', 10);
   const advisorHash = await bcrypt.hash('Advisor@1234', 10);
   const studentHash = await bcrypt.hash('Student@1234', 10);
-await prisma.user.upsert({
+
+  await prisma.user.upsert({
     where: { email: 'admin@cpe.ac.th' },
     update: {},
     create: {
@@ -119,10 +142,10 @@ await prisma.user.upsert({
     },
   });
 
-  // 6. โครงงานตัวอย่าง + รายการส่งตรวจรายบท 1 รายการ (ไว้ใช้ทดสอบ PoC ขีดเขียน PDF.js ทันที)
+  // 6. โครงงานตัวอย่าง PRJ001 (อัปเดตให้สังกัด CAT02 กลุ่มการพัฒนาซอฟต์แวร์)
   await prisma.project.upsert({
     where: { project_id: 'PRJ001' },
-    update: {},
+    update: { category_id: 'CAT02' },
     create: {
       project_id: 'PRJ001',
       title_th: 'เว็บแอปพลิเคชันคลังข้อมูลโครงงานวิศวกรรมคอมพิวเตอร์',
@@ -131,7 +154,7 @@ await prisma.user.upsert({
         'โครงงานนี้พัฒนาเว็บแอปพลิเคชันกลางสำหรับจัดเก็บและสืบค้นโครงงานวิศวกรรมคอมพิวเตอร์ พร้อมระบบส่งตรวจเอกสารรายบทออนไลน์และขีดเขียนข้อเสนอแนะบนไฟล์ PDF ผ่าน PDF.js',
       status: ProjectStatus.DRAFT,
       advisor_id: 'U002',
-      category_id: 'CAT01',
+      category_id: 'CAT02',
       year_id: 'YR03',
       program_id: 'PRG01',
       created_by: 'U004',
@@ -155,6 +178,7 @@ await prisma.user.upsert({
     update: {},
     create: { project_id: 'PRJ001', keyword_id: 'KW03' },
   });
+
   await prisma.chapterSubmission.upsert({
     where: { submission_id: 'SUB001' },
     update: {},
@@ -166,16 +190,13 @@ await prisma.user.upsert({
       file_name: 'sample-chapter1.pdf',
       file_path: 'reviews/sample-chapter1.pdf',
       file_size: 102400,
-      student_note: 'ส่งตรวจบทที่ 1 รอบแรกสำหรับทดสอบระบบขีดเขียน PDF.js ครับ',
+      student_note: 'ส่งตรวจบทที่ 1 รอบแรกครับ',
       status: SubmissionStatus.PENDING,
       submitted_by: 'U004',
     },
   });
 
-  console.log('✅ เติมข้อมูลตั้งต้นครบทั้ง 12 ตารางเรียบร้อยแล้ว!');
-  console.log('   - Admin   : admin@cpe.ac.th / Admin@1234');
-  console.log('   - Advisor : somchai@cpe.ac.th / Advisor@1234');
-  console.log('   - Student : 6501001@cpe.ac.th / Student@1234');
+  console.log('✅ อัปเดตหมวดหมู่ 3 กลุ่มหลักและข้อมูลตั้งต้นเรียบร้อยแล้ว!');
 }
 
 main()
