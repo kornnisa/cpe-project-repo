@@ -1,42 +1,16 @@
 /**
- * หน้าส่งตรวจเอกสารรายบทและติดตามผล (UC-09 / UC-12) — RBAC เฉพาะ STUDENT และ ADVISOR
+ * ระดับที่ 1 (/reviews): แสดงเฉพาะรายชื่อโครงงานที่เกี่ยวข้อง (คลิกเข้าไปเพื่อดูรายบท)
  */
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
-import { connection } from 'next/server';
 import { ShieldAlert } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getSessionStatus } from '@/lib/auth';
-import ChapterReviewsDashboard from '@/components/reviews/ChapterReviewsDashboard';
+import ChapterReviewsListClient from '@/components/reviews/ChapterReviewsListClient';
 
-export default function ReviewsPage() {
-  return (
-    <Suspense
-      fallback={
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-          <div className="space-y-4">
-            <div className="h-8 w-96 animate-pulse rounded-lg bg-slate-200" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white"
-                />
-              ))}
-            </div>
-          </div>
-        </main>
-      }
-    >
-      <ReviewsContent />
-    </Suspense>
-  );
-}
+export const instant = false;
 
-async function ReviewsContent() {
-  await connection();
-
+export default async function ChapterReviewsIndexPage() {
   const { user, expired } = await getSessionStatus();
 
   if (!user) {
@@ -46,23 +20,19 @@ async function ReviewsContent() {
   if (user.role !== 'STUDENT' && user.role !== 'ADVISOR') {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="rounded-2xl border border-rose-200 bg-white p-8 shadow-sm space-y-3">
+        <div className="ui-card p-8 space-y-4">
           <ShieldAlert className="mx-auto h-10 w-10 text-rose-600" />
           <h1 className="text-lg font-bold text-slate-900">
-            403 — หน้านี้สำหรับนักศึกษาหรืออาจารย์ที่ปรึกษาเท่านั้น
+            403 — ระบบตรวจรายบทสำหรับนักศึกษาและอาจารย์ที่ปรึกษาเท่านั้น
           </h1>
-          <Link
-            href="/"
-            className="inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-          >
-            กลับหน้าหลัก
+          <Link href="/" className="ui-btn-primary">
+            กลับหน้าคลังโครงงาน
           </Link>
         </div>
       </main>
     );
   }
 
-  // Student เห็นเฉพาะโครงงานของตน / Advisor เห็นเฉพาะโครงงานในที่ปรึกษา
   const whereProject =
     user.role === 'ADVISOR'
       ? { advisor_id: user.user_id }
@@ -82,107 +52,90 @@ async function ReviewsContent() {
           category: { select: { category_name: true } },
           academicYear: { select: { year_label: true } },
           program: { select: { program_name: true } },
-          members: {
-            select: { member_name: true, student_code: true },
-            orderBy: { member_id: 'asc' },
-          },
+          members: { select: { member_name: true } },
           chapterSubmissions: {
-            include: {
-              submitter: { select: { full_name: true } },
-              reviewer: { select: { full_name: true } },
-              _count: { select: { annotations: true } },
+            select: {
+              chapter_title: true,
+              version_number: true,
+              status: true,
+              submitted_at: true,
             },
-            orderBy: [{ submitted_at: 'desc' }],
+            orderBy: { submitted_at: 'desc' },
           },
         },
         orderBy: { project_id: 'desc' },
       }),
       prisma.user.findMany({
         where: { role: 'ADVISOR', status: 'ACTIVE' },
-        select: { user_id: true, full_name: true },
         orderBy: { full_name: 'asc' },
+        select: { user_id: true, full_name: true },
       }),
       prisma.category.findMany({
         where: { is_active: true },
-        select: { category_id: true, category_name: true },
         orderBy: { category_name: 'asc' },
       }),
-      prisma.academicYear.findMany({
-        select: { year_id: true, year_label: true },
-        orderBy: { year_label: 'desc' },
-      }),
+      prisma.academicYear.findMany({ orderBy: { year_label: 'desc' } }),
       prisma.program.findMany({
         where: { is_active: true },
-        select: { program_id: true, program_name: true },
-        orderBy: { program_name: 'asc' },
+        orderBy: { program_id: 'asc' },
       }),
       prisma.user.findMany({
         where: { role: 'STUDENT', status: 'ACTIVE' },
-        select: { user_id: true, full_name: true, student_code: true },
         orderBy: { student_code: 'asc' },
+        select: { user_id: true, full_name: true, student_code: true },
       }),
     ]);
 
-  const formattedProjects = projects.map((p) => ({
-    project_id: p.project_id,
-    title_th: p.title_th,
-    title_en: p.title_en,
-    status: p.status,
-    advisor_name: p.advisor.full_name,
-    year_label: p.academicYear.year_label,
-    category_name: p.category.category_name,
-    program_name: p.program.program_name,
-    members: p.members.map((m) => ({
-      member_name: m.member_name,
-      student_code: m.student_code,
-    })),
-    submissions: p.chapterSubmissions.map((s) => ({
-      submission_id: s.submission_id,
-      project_id: s.project_id,
-      chapter_title: s.chapter_title,
-      version_number: s.version_number,
-      file_name: s.file_name,
-      file_size: s.file_size,
-      student_note: s.student_note,
-      status: s.status,
-      advisor_comment: s.advisor_comment,
-      submitter_name: s.submitter.full_name,
-      reviewer_name: s.reviewer?.full_name ?? null,
-      submitted_at: s.submitted_at.toISOString(),
-      reviewed_at: s.reviewed_at?.toISOString() ?? null,
-      annotated_page_count: s._count.annotations,
-    })),
-  }));
+  const summaries = projects.map((p) => {
+    const latestByChapter = new Map<string, { status: string; version: number }>();
+    for (const s of p.chapterSubmissions) {
+      const cur = latestByChapter.get(s.chapter_title);
+      if (!cur || s.version_number > cur.version) {
+        latestByChapter.set(s.chapter_title, {
+          status: s.status,
+          version: s.version_number,
+        });
+      }
+    }
+    const statuses = Array.from(latestByChapter.values()).map((v) => v.status);
+    const uniqueMembers = Array.from(
+      new Set(p.members.map((m) => m.member_name.trim()).filter(Boolean))
+    );
+
+    return {
+      project_id: p.project_id,
+      title_th: p.title_th,
+      title_en: p.title_en,
+      status: p.status,
+      advisor_name: p.advisor.full_name,
+      year_label: p.academicYear.year_label,
+      category_name: p.category.category_name,
+      program_name: p.program.program_name,
+      members: uniqueMembers,
+      total_chapters: statuses.length,
+      pending_count: statuses.filter((s) => s === 'PENDING').length,
+      revision_count: statuses.filter((s) => s === 'REVISION_REQUIRED').length,
+      approved_count: statuses.filter((s) => s === 'APPROVED').length,
+      last_submitted_at: p.chapterSubmissions[0]
+        ? p.chapterSubmissions[0].submitted_at.toISOString()
+        : null,
+    };
+  });
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <ChapterReviewsDashboard
-        currentUser={{
-          user_id: user.user_id,
-          full_name: user.full_name,
-          student_code: user.student_code,
-          role: user.role,
-        }}
-        projects={formattedProjects}
-        advisors={advisors.map((a) => ({ id: a.user_id, label: a.full_name }))}
-        categories={categories.map((c) => ({
-          id: c.category_id,
-          label: c.category_name,
-        }))}
-        academicYears={academicYears.map((y) => ({
-          id: y.year_id,
-          label: y.year_label,
-        }))}
-        programs={programs.map((p) => ({
-          id: p.program_id,
-          label: p.program_name,
-        }))}
-        students={students.map((s) => ({
-          user_id: s.user_id,
-          full_name: s.full_name,
-          student_code: s.student_code,
-        }))}
-      />
-    </main>
+    <ChapterReviewsListClient
+      currentUser={{
+        user_id: user.user_id,
+        full_name: user.full_name,
+        student_code: user.student_code,
+        role: user.role,
+      }}
+      projects={summaries}
+      advisors={advisors.map((a) => ({ id: a.user_id, label: a.full_name }))}
+      categories={categories.map((c) => ({ id: c.category_id, label: c.category_name }))}
+      academicYears={academicYears.map((y) => ({ id: y.year_id, label: y.year_label }))}
+      programs={programs.map((p) => ({ id: p.program_id, label: p.program_name }))}
+      students={students}
+    />
   );
 }
