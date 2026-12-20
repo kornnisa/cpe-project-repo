@@ -1,45 +1,53 @@
 import type { Metadata } from 'next';
-import { Noto_Sans_Thai } from 'next/font/google';
-import { connection } from 'next/server';
-import { Suspense } from 'react';
+import { IBM_Plex_Sans_Thai, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import { getCurrentUser } from '@/lib/auth';
 
-const notoSansThai = Noto_Sans_Thai({
+const ibmPlexSansThai = IBM_Plex_Sans_Thai({
   subsets: ['thai', 'latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-noto-sans-thai',
+  variable: '--font-ibm-plex-thai',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-jetbrains-mono',
 });
 
 export const metadata: Metadata = {
-  title: 'คลังข้อมูลโครงงานวิศวกรรมคอมพิวเตอร์ | CPE Project Repository',
+  title: 'CPE Project Hub | คลังข้อมูลโครงงานวิศวกรรมคอมพิวเตอร์',
   description:
-    'เว็บแอปพลิเคชันคลังข้อมูลโครงงานและระบบส่งตรวจเอกสารรายบทออนไลน์ สาขาวิชาวิศวกรรมคอมพิวเตอร์',
+    'คลังข้อมูลโครงงานและระบบส่งตรวจเอกสารรายบท สาขาวิชาวิศวกรรมคอมพิวเตอร์',
 };
 
-async function NavbarWithUser() {
-  await connection();
-  const user = await getCurrentUser();
-  return <Navbar user={user} />;
-}
+export const instant = false;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getCurrentUser();
+
   return (
-    <html lang="th">
-      <body
-        className={`${notoSansThai.className} min-h-screen bg-slate-50 text-slate-900 antialiased`}
-      >
-        <Suspense
-          fallback={<div className="h-16 border-b border-slate-200 bg-white" />}
-        >
-          <NavbarWithUser />
-        </Suspense>
-        {children}
+    <html lang="th" className={`${ibmPlexSansThai.variable} ${jetbrainsMono.variable}`}>
+      <body className="flex min-h-screen flex-col font-sans text-slate-900 antialiased">
+        <Navbar user={user} />
+
+        <div className="flex-1">{children}</div>
+
+        <footer className="mt-14 border-t border-slate-200/90 bg-white/80">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:px-6">
+            <span className="font-medium text-slate-700">
+              CPE Project Hub • สาขาวิชาวิศวกรรมคอมพิวเตอร์
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              4YR • 2YR • 2YS
+            </span>
+          </div>
+        </footer>
       </body>
     </html>
   );

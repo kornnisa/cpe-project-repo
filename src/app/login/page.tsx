@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, BookOpen, Clock, Loader2, Lock, Mail } from 'lucide-react';
+import { AlertCircle, BookOpen, Clock, Cpu, FilePenLine, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
 
 function LoginFormContent() {
   const router = useRouter();
@@ -28,11 +28,8 @@ function LoginFormContent() {
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
-      }
+      if (!res.ok) throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
 
-      // ป้องกัน Open Redirect: อนุญาตเฉพาะ path ภายในระบบที่ขึ้นต้นด้วย /
       const safeNext =
         nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
           ? nextPath
@@ -48,115 +45,138 @@ function LoginFormContent() {
   };
 
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          {/* หัวการ์ด */}
-          <div className="mb-6 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-sm">
-              <BookOpen className="h-6 w-6" />
+    <main className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-5xl items-center justify-center px-4 py-10 sm:px-6">
+      <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-lg md:grid-cols-12">
+        {/* ซ้าย (5/12): แผงแบรนด์สาขา Deep Navy */}
+        <div className="flex flex-col justify-between bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#312e81] p-8 text-white md:col-span-5">
+          <div className="space-y-4">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+              <Cpu className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ</h1>
-            <p className="mt-1 text-xs text-slate-500">
-              เว็บแอปพลิเคชันคลังข้อมูลโครงงานวิศวกรรมคอมพิวเตอร์
-            </p>
+            <div>
+              <p className="font-mono text-xs font-semibold tracking-widest text-indigo-200">
+                CPE PROJECT HUB
+              </p>
+              <h2 className="mt-1 text-2xl font-bold leading-snug">
+                คลังโครงงานวิศวกรรมคอมพิวเตอร์
+              </h2>
+            </div>
           </div>
 
-          {/* แจ้งเตือนกรณีเซสชันครบ 24 ชั่วโมง (UC-01 Exceptional Flow 4) */}
-          {isExpired && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                เซสชันการใช้งานของท่านหมดอายุแล้ว (ครบ 24 ชั่วโมง) กรุณาเข้าสู่ระบบใหม่อีกครั้ง
-              </span>
-            </div>
-          )}
+          <ul className="my-8 space-y-3 text-xs text-indigo-100">
+            <li className="flex items-center gap-2.5">
+              <BookOpen className="h-4 w-4 shrink-0 text-indigo-300" />
+              <span>ดาวน์โหลดเล่มรายงาน โปสเตอร์ และสไลด์</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <FilePenLine className="h-4 w-4 shrink-0 text-indigo-300" />
+              <span>ส่งตรวจรายบทและขีดเขียนบน PDF ออนไลน์</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-300" />
+              <span>ควบคุมสิทธิ์ 4 บทบาท (อายุเซสชัน 24 ชม.)</span>
+            </li>
+          </ul>
 
-          {/* แจ้งเตือนข้อผิดพลาดจากเซิร์ฟเวอร์ */}
-          {errorMsg && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                อีเมลผู้ใช้งาน
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@cpe.ac.th"
-                  autoComplete="email"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                รหัสผ่าน
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
-            >
-              {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>เข้าสู่ระบบ</span>
-            </button>
-          </form>
-
-          <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">
-            ระบบไม่มีการสมัครสมาชิกด้วยตนเอง • หากยังไม่มีบัญชีหรือลืมรหัสผ่าน
-            กรุณาติดต่อผู้ดูแลระบบของสาขาวิชาฯ (อายุเซสชัน 24 ชั่วโมง)
+          <p className="font-mono text-[11px] text-indigo-200/80">
+            4YR • 2YR • 2YS
           </p>
         </div>
 
-        {/* กล่องช่วยทดสอบบัญชีทั้ง 3 บทบาท (สำหรับช่วงพัฒนา) */}
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-xs text-slate-600">
-          <p className="mb-2 font-semibold text-slate-800">
-            บัญชีทดสอบจาก Seed (คลิกเพื่อกรอกอัตโนมัติ):
-          </p>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-            {[
-              { label: 'Admin', email: 'admin@cpe.ac.th', pass: 'Admin@1234' },
-              { label: 'Advisor', email: 'somchai@cpe.ac.th', pass: 'Advisor@1234' },
-              { label: 'Student', email: '6501001@cpe.ac.th', pass: 'Student@1234' },
-            ].map((acc) => (
+        {/* ขวา (7/12): ฟอร์มเข้าสู่ระบบกระชับ สะอาดตา */}
+        <div className="flex flex-col justify-center p-8 sm:p-10 md:col-span-7">
+          <div className="mx-auto w-full max-w-sm space-y-6">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ</h1>
+              <p className="mt-1 text-xs text-slate-500">
+                ใช้อีเมลและรหัสผ่านที่ได้รับจากผู้ดูแลระบบสาขาฯ
+              </p>
+            </div>
+
+            {isExpired && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>เซสชันหมดอายุแล้ว (ครบ 24 ชม.) กรุณาเข้าสู่ระบบใหม่</span>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  อีเมล
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@cpe.ac.th"
+                    autoComplete="email"
+                    className="ui-input pl-10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  รหัสผ่าน
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    className="ui-input pl-10"
+                  />
+                </div>
+              </div>
+
               <button
-                key={acc.label}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(acc.pass);
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left transition hover:border-slate-400 hover:bg-slate-50"
+                type="submit"
+                disabled={isLoading}
+                className="ui-btn-primary h-11 w-full"
               >
-                <span className="block font-bold text-slate-900">{acc.label}</span>
-                <span className="block truncate text-[10px] text-slate-500">
-                  {acc.email}
-                </span>
+                {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>เข้าสู่ระบบ</span>
               </button>
-            ))}
+            </form>
+
+            {/* ปุ่มกรอกบัญชีทดสอบแบบกะทัดรัด */}
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-2 text-[11px] font-semibold text-slate-400">
+                ทดสอบด่วน (คลิกเพื่อกรอก):
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'Admin', email: 'admin@cpe.ac.th', pass: 'Admin@1234' },
+                  { label: 'Advisor', email: 'somchai@cpe.ac.th', pass: 'Advisor@1234' },
+                  { label: 'Student', email: '6501001@cpe.ac.th', pass: 'Student@1234' },
+                ].map((acc) => (
+                  <button
+                    key={acc.label}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword(acc.pass);
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-[#1e3a8a]"
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -168,8 +188,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center text-sm text-slate-500">
-          กำลังโหลดหน้าเข้าสู่ระบบ...
+        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center text-sm text-slate-500">
+          กำลังโหลด...
         </div>
       }
     >

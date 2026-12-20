@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-noto-sans-thai), Arial, Helvetica, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--font-ibm-plex-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    /* พื้นหลังเทาอมฟ้าอ่อน ช่วยให้การ์ดสีขาวลอยเด่น ไม่จมกลืนเป็นสีขาวทั้งหน้า */
+    background-color: #eef2f6;
+    color: #0f172a;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-noto-sans-thai), Arial, Helvetica, sans-serif;
+@layer components {
+  .ui-hero-band {
+    background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 52%, #e8f1ff 100%);
+    @apply border-b border-indigo-200/70;
+  }
+
+  .ui-btn-primary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1e3a8a] px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-[#172e6e] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .ui-btn-secondary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 text-sm font-medium text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-[#1e3a8a] disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .ui-btn-danger {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .ui-input {
+    @apply h-10 w-full rounded-xl border border-slate-200/90 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1e3a8a] focus:ring-4 focus:ring-indigo-500/10;
+  }
+
+  .ui-textarea {
+    @apply w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1e3a8a] focus:ring-4 focus:ring-indigo-500/10;
+  }
+
+  .ui-card {
+    @apply rounded-2xl border border-slate-200/85 bg-white shadow-xs;
+  }
 }

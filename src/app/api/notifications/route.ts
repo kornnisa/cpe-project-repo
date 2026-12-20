@@ -1,6 +1,3 @@
-/**
- * API ดึงรายการแจ้งเตือนล่าสุดของผู้ใช้งานที่เข้าสู่ระบบ (อ้างอิงตาราง notifications 7 คอลัมน์)
- */
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkApiRole } from '@/lib/auth';
@@ -19,6 +16,7 @@ export async function GET() {
       project: {
         select: {
           project_id: true,
+          title_th: true,
           status: true,
         },
       },
@@ -28,6 +26,7 @@ export async function GET() {
   const formatted = notifications.map((n) => ({
     notification_id: n.notification_id,
     project_id: n.project_id,
+    project_title: n.project?.title_th ?? null,
     project_status: n.project?.status ?? null,
     title: n.title,
     message: n.message,
